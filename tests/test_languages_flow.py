@@ -176,3 +176,58 @@ def test_locale_files_are_utf8_json_objects_with_string_values():
     for path in LOCALES_DIR.glob("*.json"):
         data = json.loads(path.read_text(encoding="utf-8"))
         assert isinstance(data, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in data.items())
+
+
+# ── an empty or young community ──────────────────────────────────────────────
+def url_buttons(h):
+    return [b for row in h.last.method.reply_markup.inline_keyboard for b in row if b.url]
+
+
+@pytest.mark.parametrize("code", CODES)
+async def test_empty_discovery_offers_invite_and_a_labelled_sample(h, code):
+    await register_in(h, code)
+    await h.tap("menu:find", lang=code)
+    assert h.last.text == t(code, "find.empty")
+    assert ("find:sample" in h.datas()) and ("menu:filters" in h.datas())
+    (invite,) = url_buttons(h)
+    assert invite.text == t(code, "btn.invite")
+    assert invite.url.startswith("https://t.me/share/url?") and "t.me%2Fgamermeetbot" in invite.url
+
+    await h.tap("find:sample", lang=code)
+    text = h.last.text
+    assert text.startswith(t(code, "sample.note"))  # labelled as not a real player, first thing
+    assert "0000000000" in text and "Nova" in text
+    assert not any(d.startswith(("a:", "rep:", "blk:", "m:")) for d in h.datas())  # nothing to like, block or report
+    assert "menu:find" in h.datas() and "menu:main" in h.datas()
+    assert "{" not in text and "}" not in text
+
+
+async def test_the_sample_is_never_a_database_row_and_hides_age_and_contacts(h):
+    await register_in(h, "en")
+    await h.tap("menu:find")
+    async with h.sessions() as s:
+        before = len((await s.scalars(select(User))).all())
+    await h.tap("find:sample")
+    async with h.sessions() as s:
+        assert len((await s.scalars(select(User))).all()) == before
+    assert "@" not in h.last.text and "Nova," not in h.last.text  # no username, no age
+
+
+async def test_the_invite_link_uses_the_configured_bot_name():
+    custom = await make_harness(bot_username="MyOwnBot")
+    try:
+        from tests.test_bot_flow import register
+
+        await register(custom)
+        await custom.tap("menu:find")
+        (invite,) = url_buttons(custom)
+        assert "t.me%2FMyOwnBot" in invite.url
+    finally:
+        await custom.engine.dispose()
+
+
+async def test_sample_button_is_not_offered_when_there_are_real_players(h):
+    await register_in(h, "en")
+    await add_player(h.sessions, 2, name="Bobby", age=21)
+    await h.tap("menu:find")
+    assert h.last.name == "SendPhoto" and "find:sample" not in h.datas()

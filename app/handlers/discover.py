@@ -27,7 +27,7 @@ from app.services.premium import Limits, is_premium, limits_for
 from app.services.usage import used_today
 from app.states import ReportFlow
 from app.ui import keyboards as kb
-from app.ui.cards import render_card
+from app.ui.cards import render_card, render_sample
 from app.ui.helpers import esc, show, show_photo
 from app.ui.screens import show_main_menu, show_welcome
 
@@ -115,7 +115,13 @@ async def show_next(
     )
     if candidate_id is None:
         key = "find.empty" if src == "d" else "likes.empty"
-        rows = [[kb.btn(t(lang, "menu.filters"), "menu:filters")]] if src == "d" else []
+        rows = []
+        if src == "d":  # a young community: help the user fill it, and show what cards look like
+            rows += [
+                [kb.btn(t(lang, "menu.filters"), "menu:filters")],
+                [kb.invite_button(lang, settings.bot_username)],
+                [kb.btn(t(lang, "btn.sample"), "find:sample")],
+            ]
         rows.append([kb.btn(t(lang, "btn.menu"), "menu:main")])
         await show(event, t(lang, key), kb.build(rows))
         return
@@ -154,6 +160,17 @@ async def find(
 ) -> None:
     await state.clear()
     await show_next(callback, session, user, lang, settings, "d")
+
+
+@router.callback_query(F.data == "find:sample", IsRegistered())
+async def sample_card(callback: CallbackQuery, state: FSMContext, lang: str, settings: Settings) -> None:
+    await state.clear()
+    rows = [
+        [kb.invite_button(lang, settings.bot_username)],
+        [kb.btn(t(lang, "btn.back"), "menu:find")],
+        [kb.btn(t(lang, "btn.menu"), "menu:main")],
+    ]
+    await show(callback, render_sample(lang), kb.build(rows))
 
 
 @router.callback_query(F.data.startswith("nx:"), IsRegistered())

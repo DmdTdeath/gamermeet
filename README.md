@@ -30,6 +30,7 @@ GamerMeet is not affiliated with any game publisher. Ranks and player IDs are en
   - Broadcast: write plain text, pick everyone, Premium only or free only, send a test to yourself, then send. About 20 messages a second, one broadcast at a time, can be stopped. A broadcast cut off by a restart is marked failed and is never resumed.
   - Audit log: every admin action is stored in `admin_actions`.
 - Ten languages: English, Russian, Uzbek, Turkish, Spanish, Hindi, Arabic, Portuguese, Indonesian, Persian. The language follows the user's Telegram language at first and can be changed in Settings. Country names are localized too. The admin panel is English only.
+- Young community: when there is nobody left to show, the empty screen offers an Invite friends button (Telegram share link, uses `BOT_USERNAME`) and a clearly labelled sample card. The sample is not a person: it is not stored, has no photo, age or contact, and cannot be liked. There are deliberately no fake profiles that pretend to be real players.
 - A global error handler tells the user "Something went wrong" instead of failing silently.
 - Rate limiting, ban check, input cleaning (no links, @usernames or phone numbers in names and bios).
 

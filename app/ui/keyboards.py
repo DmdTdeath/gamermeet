@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from urllib.parse import urlencode
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -19,6 +20,12 @@ def build(rows: Iterable[Sequence[InlineKeyboardButton]]) -> InlineKeyboardMarku
 
 def btn(text: str, data: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, callback_data=data)
+
+
+def invite_button(lang: str, bot_username: str) -> InlineKeyboardButton:
+    """Opens Telegram's share sheet with a link to the bot."""
+    query = urlencode({"url": f"https://t.me/{bot_username}", "text": t(lang, "invite.text")})
+    return InlineKeyboardButton(text=t(lang, "btn.invite"), url=f"https://t.me/share/url?{query}")
 
 
 def grid(buttons: list[InlineKeyboardButton], per_row: int) -> list[list[InlineKeyboardButton]]:

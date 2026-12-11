@@ -32,3 +32,26 @@ def render_card(profile: Profile, entry: UserGame, lang: str, *, show_age: bool 
     if profile.bio:
         lines += ["", f"“{esc(profile.bio)}”"]
     return "\n".join(lines)
+
+
+def render_sample(lang: str) -> str:
+    """A made-up card, clearly labelled, to show new users what cards look like.
+
+    It is never stored, never shown as a real player, has no photo, age, contact or real game ID,
+    and cannot be liked, so nobody can mistake it for a person or contact anyone through it.
+    """
+    lines = [
+        t(lang, "sample.note"),
+        "",
+        "🎮 <b>PUBG MOBILE</b>",
+        "",
+        "👤 Nova",
+        f"🌍 {esc(country_name('DE', lang))} {country_flag('DE')}, Berlin",
+        "🏆 Diamond",
+        f"🌐 {t(lang, 'card.server', server='Europe')}",
+        "🆔 ID: <code>0000000000</code>",
+        "",
+        f"🎯 {t(lang, 'looking.duo')}",
+        f"🕹 {t(lang, 'style.casual')}",
+    ]
+    return "\n".join(lines)

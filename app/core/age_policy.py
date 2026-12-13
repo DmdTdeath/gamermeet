@@ -4,13 +4,13 @@ Rules:
 - Telegram requires users to be 13 or older, so 13 is the lowest age.
 - Under 18 ("minor"): only other minors, within 2 years of their own age.
   A minor can narrow that window with filters but never widen it.
-- 18 and over ("adult"): only other adults. By default, the same age or older
-  (up to 99). An adult can change the age range in filters, but it never goes
-  below 18.
+- 18 and over ("adult"): only other adults. By default, all of them (18 to 99).
+  An adult can narrow the age range in filters; it never goes below 18.
 - Minors and adults are never shown to each other, whatever the filters say.
 
 Changing your own age: you can never move yourself between the two groups, except
-17 -> 18 (a birthday), and at most once in 30 days. Anything else needs an admin.
+17 -> 18 (a birthday), and once in 30 days (Premium: no wait). Anything else needs
+an admin.
 
 Ages are stored as a birth year (see Profile.birth_year), so they move up on their own.
 """
@@ -57,7 +57,7 @@ def hard_bounds(age: int) -> tuple[int, int]:
 def default_range(age: int) -> tuple[int, int]:
     if is_minor(age):
         return max(MIN_AGE, age - MINOR_GAP), min(ADULT_AGE - 1, age + MINOR_GAP)
-    return age, MAX_AGE
+    return ADULT_AGE, MAX_AGE
 
 
 def effective_range(age: int, filter_min: int | None = None, filter_max: int | None = None) -> tuple[int, int] | None:

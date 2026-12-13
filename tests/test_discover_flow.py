@@ -470,7 +470,7 @@ async def test_age_filter_input_and_validation(h):
     assert "You will see ages 40–99" in h.last.text
     await h.tap("f:age")
     await h.tap("f:sa:any")
-    assert "automatic" in h.last.text and "You will see ages 30–99" in h.last.text
+    assert "automatic" in h.last.text and "You will see ages 18–99" in h.last.text
 
 
 async def test_a_minors_age_filter_cannot_widen_the_window(h):

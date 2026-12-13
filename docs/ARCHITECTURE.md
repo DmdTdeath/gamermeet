@@ -77,7 +77,7 @@ broadcasts, admin_actions      (admin side)
 - Age is asked at registration, is required, and can be hidden on the card. Users can change it themselves once in 30 days (Premium users without waiting) and never across the under-18 / 18+ line, except 17 to 18, which removes all links with minors. An admin can make any correction. Deleting an account keeps the birth year (`users.past_birth_year`) so it cannot be re-created in the other group.
 - 13 is the lowest age: Telegram itself requires 13.
 - **Under 18:** sees only players aged 13–17, within 2 years of their own age. Filters can narrow this, never widen it. Example: a 16-year-old sees 14, 15, 16, 17.
-- **18 and over:** sees only adults. Default: the same age or older, up to 99. Filters can change the range, but never below 18.
+- **18 and over:** sees only adults. Default: all adults, 18 to 99. Filters can narrow the range, but never below 18.
 - Minors and adults never see each other, whatever the filters say.
 - Age is self-reported and cannot be verified. This is a limit of the platform, not something the bot can fix.
 
@@ -147,4 +147,4 @@ Decided: age rules and limits above, Stars pricing and discounts.
 Assumed, please confirm:
 1. Premium gives unlimited likes, 10 super likes a day and no 30-day wait between age changes.
 2. Everyone can see who liked them.
-3. Adults over 18 see "same age or older" by default (as you described) and can widen it to 18+ in filters.
+3. Adults see all adults (18 to 99) by default, so two adults with a game in common always see each other.

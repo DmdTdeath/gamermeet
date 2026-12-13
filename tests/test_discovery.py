@@ -80,20 +80,20 @@ async def test_adults_never_see_minors_and_minors_never_see_adults(env):
         assert not set(await feed(s, minor)) & set(adults)
 
 
-async def test_adult_default_is_same_age_or_older_and_filter_can_go_down_to_18(env):
+async def test_adults_see_all_adults_by_default_and_a_filter_narrows_it(env):
     s = env.session
     viewer = await add_player(env.sessions, 1, age=30)
     young = await add_player(env.sessions, 2, age=22)
     same = await add_player(env.sessions, 3, age=30)
     old = await add_player(env.sessions, 4, age=70)
-    assert set(await feed(s, viewer)) == {same, old}
+    assert set(await feed(s, viewer)) == {young, same, old}
 
-    # clear the skips from the first pass, then widen the filter to start at 18
+    # clear the skips from the first pass, then narrow the filter
     await s.execute(Swipe.__table__.delete())
     prefs = await prefs_of(s, viewer)
-    prefs.age_min = 18
+    prefs.age_min = 30
     await s.flush()
-    assert set(await feed(s, viewer)) == {young, same, old}
+    assert set(await feed(s, viewer)) == {same, old}
 
 
 async def test_minor_cannot_widen_the_two_year_window_with_filters(env):

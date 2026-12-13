@@ -17,7 +17,7 @@ AGES = range(MIN_AGE, MAX_AGE + 1)
 
 @pytest.mark.parametrize(
     "age,expected",
-    [(13, (13, 15)), (14, (13, 16)), (16, (14, 17)), (17, (15, 17)), (18, (18, 99)), (30, (30, 99)), (70, (70, 99))],
+    [(13, (13, 15)), (14, (13, 16)), (16, (14, 17)), (17, (15, 17)), (18, (18, 99)), (30, (18, 99)), (70, (18, 99))],
 )
 def test_default_ranges(age, expected):
     assert default_range(age) == expected
@@ -27,10 +27,10 @@ def test_sixteen_sees_fourteen_to_seventeen():
     assert [a for a in AGES if can_see(16, a)] == [14, 15, 16, 17]
 
 
-def test_adults_see_same_age_or_older_up_to_seventy_and_beyond():
-    assert can_see(30, 30) and can_see(30, 31) and can_see(30, 70) and can_see(30, 99)
-    assert not can_see(30, 29)
-    assert not can_see(30, 17)
+def test_adults_see_every_adult_and_no_minor():
+    assert all(can_see(30, a) for a in (18, 29, 30, 31, 70, 99))
+    assert can_see(18, 60) and can_see(60, 18)  # it works both ways
+    assert not can_see(30, 17) and not can_see(18, 17)
 
 
 def test_minors_and_adults_never_see_each_other_whatever_the_filters():

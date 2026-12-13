@@ -179,17 +179,24 @@ async def test_liked_players_are_never_shown_again(env):
 async def test_filters_combine(env):
     s = env.session
     viewer = await add_player(env.sessions, 1)
-    match = await add_player(env.sessions, 2, country="DE", city="Berlin", gender="female", style="competitive", looking="squad")
-    await add_player(env.sessions, 3, country="DE", city="Munich", gender="female", style="competitive", looking="squad")
-    await add_player(env.sessions, 4, country="TR", city="Berlin", gender="female", style="competitive", looking="squad")
-    await add_player(env.sessions, 5, country="DE", city="Berlin", gender="male", style="competitive", looking="squad")
-    await add_player(env.sessions, 6, country="DE", city="Berlin", gender="female", style="casual", looking="squad")
-    await add_player(env.sessions, 7, country="DE", city="Berlin", gender="female", style="competitive", looking="duo")
+    match = await add_player(env.sessions, 2, country="DE", city="Berlin", gender="female")
+    await add_player(env.sessions, 3, country="DE", city="Munich", gender="female")
+    await add_player(env.sessions, 4, country="TR", city="Berlin", gender="female")
+    await add_player(env.sessions, 5, country="DE", city="Berlin", gender="male")
     prefs = await prefs_of(s, viewer)
-    prefs.filter_country_code, prefs.filter_city_norm = "DE", "berlin"
-    prefs.filter_gender, prefs.filter_play_style, prefs.filter_looking_for = "female", "competitive", "squad"
+    prefs.filter_country_code, prefs.filter_city_norm, prefs.filter_gender = "DE", "berlin", "female"
+    # Values saved by the removed style / looking-for filters must not hide anyone.
+    prefs.filter_play_style, prefs.filter_looking_for = "hardcore", "friends"
     await s.flush()
     assert await feed(s, viewer) == [match]
+
+
+async def test_players_who_share_a_game_come_first(env):
+    s = env.session
+    viewer = await add_player(env.sessions, 1, game="valorant")
+    other_game = await add_player(env.sessions, 2, game="dota-2", minutes_ago=1)
+    same_game = await add_player(env.sessions, 3, game="valorant", minutes_ago=500)
+    assert await feed(s, viewer) == [same_game, other_game]
 
 
 async def test_game_rank_and_server_filters(env):

@@ -36,7 +36,6 @@ async def show_profile(
     session: AsyncSession,
     user: User,
     lang: str,
-    game_id: int | None = None,
 ) -> None:
     """The user's own card, as other players see it, with edit buttons."""
     profile = await svc.load_profile(session, user.id)
@@ -44,15 +43,12 @@ async def show_profile(
     if profile is None or not entries:
         await show_welcome(event, lang)
         return
-    entry = next((e for e in entries if e.game_id == game_id), entries[0])
     prefs = await svc.get_preferences(session, user.id)
-    caption = render_card(profile, entry, lang, show_age=prefs.show_age)
+    caption = render_card(profile, entries, lang, show_age=prefs.show_age)
     if not profile.is_visible:
         caption += "\n\n" + t(lang, "prof.hidden")
 
     rows = []
-    if len(entries) > 1:
-        rows.append([kb.btn(("• " if e is entry else "") + e.game.emoji, f"prof:game:{e.game_id}") for e in entries])
     rows.append([kb.btn(t(lang, "prof.edit"), "prof:edit"), kb.btn(t(lang, "prof.games"), "prof:games")])
     rows.append([kb.btn(t(lang, "btn.menu"), "menu:main")])
     await show_photo(event, profile.photo_file_id, caption, kb.build(rows))

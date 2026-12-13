@@ -49,7 +49,7 @@ async def test_find_shows_a_card_with_all_buttons(h):
     bob = await add_player(h.sessions, 2, name="Bobby", age=20)
     await h.tap("menu:find")
     assert h.last.name == "SendPhoto"
-    assert "PUBG MOBILE" in h.last.text and "Bobby, 20" in h.last.text
+    assert "PUBG Mobile" in h.last.text and "Bobby, 20" in h.last.text
     assert "10 likes left today" in h.last.text and "1 super likes left" in h.last.text
     assert h.last.method.photo == "PHOTO2"
     data = h.datas()
@@ -161,7 +161,7 @@ async def test_super_like_is_limited_to_one_and_reveals_the_sender(h):
     await h.tap("menu:find")
     await h.tap(f"a:super:{bob}:d")
     card = sent_to(h, 2, "SendPhoto")[-1]
-    assert "Super-liked you" in card.caption and "PUBG MOBILE" in card.caption
+    assert "Super-liked you" in card.caption and "PUBG Mobile" in card.caption
     assert card.photo == "PHOTO" + "1" or card.photo  # the sender's photo from registration
     markup = [b.callback_data for row in card.reply_markup.inline_keyboard for b in row]
     assert any(d.startswith("a:like:") and d.endswith(":s") for d in markup)  # like back
@@ -275,7 +275,7 @@ async def test_matches_list_card_and_chat_link(h):
     await h.tap("menu:matches")
     assert "My matches</b> (1)" in h.last.text and "Bobby" in [t for t, _ in h.buttons()][0]
     await h.tap(f"mm:v:{bob}:0")
-    assert "@user2" in h.last.text and "PUBG MOBILE" in h.last.text
+    assert "@user2" in h.last.text and "PUBG Mobile" in h.last.text
     urls = [b.url for row in h.last.method.reply_markup.inline_keyboard for b in row if b.url]
     assert urls == ["https://t.me/user2"]
 
@@ -336,7 +336,7 @@ async def test_report_with_a_reason_and_details(h):
     bob = await add_player(h.sessions, 2)
     await h.tap("menu:find")
     await h.tap(f"rp:{bob}:d")
-    assert len([d for d in h.datas() if d.startswith("rpr:")]) == 7
+    assert len([d for d in h.datas() if d.startswith("rpr:")]) == 6
     await h.tap(f"rpr:{bob}:spam:d")
     assert "optional" in h.last.text
     await h.say("he keeps sending ads")
@@ -437,20 +437,18 @@ async def test_filters_change_who_is_shown(h):
     assert f"a:like:{uz}:d" in h.datas()
 
 
-async def test_city_gender_style_looking_for_filters(h):
+async def test_city_and_gender_filters_and_removed_ones_are_gone(h):
     uid = await me(h)
+    await h.tap("menu:filters")
+    assert "f:sty" not in h.datas() and "f:lf" not in h.datas()
     await h.tap("f:city")
     await h.say("berlin")
     await h.tap("f:gen")
+    assert "f:sgen:other" not in h.datas() and "f:sgen:female" in h.datas()
     await h.tap("f:sgen:female")
-    await h.tap("f:sty")
-    await h.tap("f:ssty:competitive")
-    await h.tap("f:lf")
-    await h.tap("f:slf:squad")
     p = await prefs(h, uid)
-    assert (p.filter_city_norm, p.filter_gender, p.filter_play_style, p.filter_looking_for) == (
-        "berlin", "female", "competitive", "squad")
-    assert "Berlin" in h.last.text and "Female" in h.last.text and "Competitive" in h.last.text
+    assert (p.filter_city_norm, p.filter_gender) == ("berlin", "female")
+    assert "Berlin" in h.last.text and "Female" in h.last.text
     await h.tap("f:sci:any")
     assert (await prefs(h, uid)).filter_city_norm is None
 

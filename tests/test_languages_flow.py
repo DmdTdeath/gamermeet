@@ -46,12 +46,9 @@ async def register_in(h, lang: str, *, uid: int = 1, username: str = "alex") -> 
     await h.say(photo=True, **kw)
     await h.tap(f"games:toggle:{pubg}", **kw)
     await h.tap("games:done", **kw)
-    await h.say("5123456789", **kw)
     await h.tap_first("rank:", **kw)
     await h.tap_first("server:", **kw)
     await h.say("hello team", **kw)
-    await h.tap("look:duo", **kw)
-    await h.tap("style:casual", **kw)
 
 
 @pytest.mark.parametrize("code", CODES)
@@ -196,7 +193,7 @@ async def test_empty_discovery_offers_invite_and_a_labelled_sample(h, code):
     await h.tap("find:sample", lang=code)
     text = h.last.text
     assert text.startswith(t(code, "sample.note"))  # labelled as not a real player, first thing
-    assert "0000000000" in text and "Nova" in text
+    assert "Nova" in text and "PUBG Mobile" in text
     assert not any(d.startswith(("a:", "rep:", "blk:", "m:")) for d in h.datas())  # nothing to like, block or report
     assert "menu:find" in h.datas() and "menu:main" in h.datas()
     assert "{" not in text and "}" not in text

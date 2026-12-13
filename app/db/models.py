@@ -104,6 +104,8 @@ class User(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     premium_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Kept only when an account is deleted, so it cannot be re-created on the other side of 18.
+    past_birth_year: Mapped[int | None] = mapped_column(SmallInteger)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_active_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -136,13 +138,14 @@ class Profile(Base):
     # Age is asked once and stored as a birth year, so it keeps rising by itself.
     # It is required: the age rules (minors only see minors) depend on it.
     birth_year: Mapped[int] = mapped_column(SmallInteger)
+    age_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # by the user
     gender: Mapped[str | None] = mapped_column(String(10))
     country_code: Mapped[str] = mapped_column(String(2))
     city: Mapped[str] = mapped_column(String(80))
     city_norm: Mapped[str] = mapped_column(String(80))  # casefolded, for filters
     photo_file_id: Mapped[str] = mapped_column(String(255))  # Telegram file_id, no files on disk
     bio: Mapped[str] = mapped_column(String(300), default="", server_default="")
-    looking_for: Mapped[str] = mapped_column(String(20))
+    looking_for: Mapped[str | None] = mapped_column(String(20))  # no longer asked
     play_style: Mapped[str] = mapped_column(String(20), default="casual", server_default="casual")
     is_visible: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))
     updated_at: Mapped[datetime] = mapped_column(
@@ -200,7 +203,7 @@ class Server(Base):
 
 
 class UserGame(Base):
-    """One game a user plays: player ID, self-reported rank and server."""
+    """One game a user plays: self-reported rank and server. (Player IDs are no longer asked.)"""
 
     __tablename__ = "user_games"
     __table_args__ = (
@@ -215,8 +218,8 @@ class UserGame(Base):
     id: Mapped[int] = mapped_column(BigPK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id", ondelete="RESTRICT"))
-    player_id: Mapped[str] = mapped_column(String(64))
-    player_id_norm: Mapped[str] = mapped_column(String(64))
+    player_id: Mapped[str | None] = mapped_column(String(64))
+    player_id_norm: Mapped[str | None] = mapped_column(String(64))
     rank_id: Mapped[int] = mapped_column(ForeignKey("ranks.id", ondelete="RESTRICT"))
     server_id: Mapped[int] = mapped_column(ForeignKey("servers.id", ondelete="RESTRICT"))
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))

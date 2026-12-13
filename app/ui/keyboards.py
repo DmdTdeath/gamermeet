@@ -8,10 +8,16 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from app.core.countries import country_flag, country_name
 from app.core.i18n import available_languages, t
-from app.db.models import Game, Gender, LookingFor, PlayStyle, Rank, Server
+from app.db.models import Game, Gender, Rank, Server
 
-# Telegram's most active countries, offered as one-tap choices on the country step.
-POPULAR_COUNTRIES = ["UZ", "RU", "TR", "US", "IN", "BR", "ID", "IR", "EG", "ES", "SA", "KZ"]
+# The country step shows these first. "Other" adds MORE_COUNTRIES; typing a name always works.
+MAIN_COUNTRIES = ["UZ", "RU", "KZ", "ID", "IR"]
+MORE_COUNTRIES = [
+    "IN", "US", "BR", "TR", "EG", "UA", "BY", "KG", "TJ", "TM", "AZ", "PK", "BD",
+    "VN", "PH", "MY", "SA", "AE", "IQ", "DZ", "MA", "NG", "MX", "ES", "DE", "GB",
+]
+# Offered in the bot. The database still accepts "other" for profiles saved earlier.
+SELECTABLE_GENDERS = [Gender.MALE, Gender.FEMALE]
 
 
 def build(rows: Iterable[Sequence[InlineKeyboardButton]]) -> InlineKeyboardMarkup:
@@ -57,9 +63,15 @@ def language_picker(prefix: str) -> InlineKeyboardMarkup:
     return build(grid(buttons, 2))
 
 
-def country_picker(lang: str, edit: bool) -> InlineKeyboardMarkup:
-    buttons = [btn(f"{country_flag(c)} {country_name(c, lang)}", f"country:{c}") for c in POPULAR_COUNTRIES]
-    return build(grid(buttons, 2) + cancel_row(lang, edit))
+def country_buttons(lang: str, codes: list[str], prefix: str) -> list[InlineKeyboardButton]:
+    return [btn(f"{country_flag(c)} {country_name(c, lang)}", f"{prefix}:{c}") for c in codes]
+
+
+def country_picker(lang: str, edit: bool, *, more: bool = False) -> InlineKeyboardMarkup:
+    rows = grid(country_buttons(lang, MAIN_COUNTRIES + (MORE_COUNTRIES if more else []), "country"), 2)
+    if not more:
+        rows.append([btn(t(lang, "btn.other_country"), "countries:more")])
+    return build(rows + cancel_row(lang, edit))
 
 
 def country_results(lang: str, codes: list[str]) -> InlineKeyboardMarkup:
@@ -69,7 +81,7 @@ def country_results(lang: str, codes: list[str]) -> InlineKeyboardMarkup:
 
 def gender_picker(lang: str, edit: bool) -> InlineKeyboardMarkup:
     rows = [
-        [btn(t(lang, f"gender.{g.value}"), f"gender:{g.value}") for g in Gender],
+        [btn(t(lang, f"gender.{g.value}"), f"gender:{g.value}") for g in SELECTABLE_GENDERS],
         [btn(t(lang, "gender.skip"), "gender:skip")],
     ]
     return build(rows + cancel_row(lang, edit))
@@ -89,16 +101,6 @@ def ranks_picker(lang: str, ranks: list[Rank], edit: bool) -> InlineKeyboardMark
 
 def servers_picker(lang: str, servers: list[Server], edit: bool) -> InlineKeyboardMarkup:
     return build(grid([btn(s.name, f"server:{s.id}") for s in servers], 2) + cancel_row(lang, edit))
-
-
-def looking_for_picker(lang: str, edit: bool) -> InlineKeyboardMarkup:
-    rows = [[btn(t(lang, f"looking.{v.value}"), f"look:{v.value}")] for v in LookingFor]
-    return build(rows + cancel_row(lang, edit))
-
-
-def style_picker(lang: str, edit: bool) -> InlineKeyboardMarkup:
-    rows = [[btn(t(lang, f"style.{v.value}"), f"style:{v.value}")] for v in PlayStyle]
-    return build(rows + cancel_row(lang, edit))
 
 
 # ── Discovery ────────────────────────────────────────────────────────────────
@@ -124,7 +126,7 @@ def match_keyboard(lang: str, username: str, src: str) -> InlineKeyboardMarkup:
     )
 
 
-REPORT_REASONS = ["spam", "fake_profile", "harassment", "underage", "inappropriate_photo", "stolen_id", "other"]
+REPORT_REASONS = ["spam", "fake_profile", "harassment", "underage", "inappropriate_photo", "other"]
 
 
 def report_reasons(lang: str, target_id: int, src: str) -> InlineKeyboardMarkup:

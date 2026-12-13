@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from app.core.i18n import LOCALES_DIR
-from app.db.models import Gender, LookingFor, PlayStyle
+from app.db.models import Gender
 from app.services.premium import PLANS
 from app.handlers.admin_catalog import ERROR_CODES, FIELDS
 from app.services.broadcast import AUDIENCES
@@ -34,11 +34,9 @@ def test_every_literal_key_exists():
 def test_every_dynamic_key_exists():
     wanted = (
         [f"gender.{g.value}" for g in Gender]
-        + [f"looking.{v.value}" for v in LookingFor]
-        + [f"style.{v.value}" for v in PlayStyle]
         + [f"premium.months.{p.months}" for p in PLANS]
         + [f"report.reason.{r}" for r in REPORT_REASONS]
-        + ["fil.pick_rank_min", "fil.pick_rank_max"]
+        + ["fil.pick_rank_min", "fil.pick_rank_max", "err.age_group", "err.age_cooldown"]
         + [f"adm.err.{c}" for c in ERROR_CODES]
         + [f"adm.ask.{f}" for f in FIELDS]
         + ["adm.game.err.needs_items", "adm.game.err.last_active", "adm.ban.missing", "adm.ban.protected", "adm.ban.already"]
@@ -51,7 +49,7 @@ def test_every_dynamic_key_exists():
 
 def test_no_unused_keys():
     source = "\n".join(path.read_text(encoding="utf-8") for path in APP.rglob("*.py"))
-    dynamic = ("gender.", "looking.", "style.", "premium.months.", "report.reason.", "fil.pick_rank_",
+    dynamic = ("gender.", "premium.months.", "report.reason.", "fil.pick_rank_", "err.age_",
                "adm.err.", "adm.ask.", "adm.game.err.", "adm.bc.aud.", "adm.ban.missing", "adm.ban.protected",
                "adm.ban.already")
     # A key counts as used if it appears as a quoted string anywhere in the code

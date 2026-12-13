@@ -24,23 +24,14 @@ async def view(callback: CallbackQuery, state: FSMContext, session: AsyncSession
     await show_profile(callback, session, user, lang)
 
 
-@router.callback_query(F.data.startswith("prof:game:"))
-async def view_game(callback: CallbackQuery, session: AsyncSession, user: User, lang: str) -> None:
-    try:
-        game_id = int((callback.data or "").split(":")[2])
-    except (IndexError, ValueError):
-        game_id = None
-    await show_profile(callback, session, user, lang, game_id)
-
-
 # ── edit menu ────────────────────────────────────────────────────────────────
 @router.callback_query(F.data == "prof:edit")
 async def edit_menu(callback: CallbackQuery, lang: str) -> None:
     rows = [
         [kb.btn(t(lang, "edit.name"), "ed:name"), kb.btn(t(lang, "edit.photo"), "ed:photo")],
         [kb.btn(t(lang, "edit.location"), "ed:location"), kb.btn(t(lang, "edit.bio"), "ed:bio")],
-        [kb.btn(t(lang, "edit.gender"), "ed:gender"), kb.btn(t(lang, "edit.looking_for"), "ed:looking_for")],
-        [kb.btn(t(lang, "edit.style"), "ed:style"), kb.btn(t(lang, "prof.games"), "prof:games")],
+        [kb.btn(t(lang, "edit.gender"), "ed:gender"), kb.btn(t(lang, "edit.age"), "ed:age")],
+        [kb.btn(t(lang, "prof.games"), "prof:games")],
         [kb.btn(t(lang, "btn.back"), "prof:view")],
     ]
     await show(callback, t(lang, "edit.title"), kb.build(rows))

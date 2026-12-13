@@ -92,7 +92,7 @@ async def match_view(callback: CallbackQuery, session: AsyncSession, user: User,
         [kb.btn(t(lang, "act.block"), f"bl:{other_id}:m"), kb.btn(t(lang, "act.report"), f"rp:{other_id}:m")],
         [kb.btn(t(lang, "btn.back"), f"mm:l:{page}")],
     ]
-    caption = render_card(card.profile, card.entry, lang, show_age=card.show_age)
+    caption = render_card(card.profile, card.entries, lang, show_age=card.show_age)
     await show_photo(callback, card.profile.photo_file_id, f"{caption}\n\n💬 @{esc(other.tg_username)}", kb.build(rows))
 
 

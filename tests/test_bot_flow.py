@@ -20,7 +20,7 @@ async def game_id(h, slug):
         return await s.scalar(select(Game.id).where(Game.slug == slug))
 
 
-async def register(h, *, uid=1, username="alex", age="17", slug="pubg-mobile", pid="5123456789", bio="Looking for a duo"):
+async def register(h, *, uid=1, username="alex", age="17", slug="pubg-mobile", bio="Looking for a duo"):
     """Walk through the whole registration with button taps and typed answers."""
     kw = {"uid": uid, "username": username}
     await h.say("/start", **kw)
@@ -34,12 +34,9 @@ async def register(h, *, uid=1, username="alex", age="17", slug="pubg-mobile", p
     await h.say(photo=True, **kw)
     await h.tap(f"games:toggle:{await game_id(h, slug)}", **kw)
     await h.tap("games:done", **kw)
-    await h.say(pid, **kw)
     await h.tap_first("rank:", **kw)
     await h.tap_first("server:", **kw)
     await h.say(bio, **kw)
-    await h.tap("look:duo", **kw)
-    await h.tap("style:casual", **kw)
 
 
 async def get_user(h, uid=1):
@@ -68,8 +65,8 @@ async def test_full_registration_creates_profile_and_game(h):
     assert profile.country_code == "UZ" and profile.city == "Tashkent" and profile.city_norm == "tashkent"
     assert profile.birth_year == datetime.now(UTC).year - 17
     assert profile.gender is None and profile.bio == "Looking for a duo"
-    assert (profile.looking_for, profile.play_style, profile.photo_file_id) == ("duo", "casual", "PHOTO1")
-    assert len(entries) == 1 and entries[0].player_id == "5123456789" and entries[0].is_primary
+    assert profile.looking_for is None and profile.photo_file_id == "PHOTO1"
+    assert len(entries) == 1 and entries[0].player_id is None and entries[0].is_primary
 
 
 async def test_registration_warns_when_user_has_no_username(h):
@@ -77,7 +74,7 @@ async def test_registration_warns_when_user_has_no_username(h):
     assert "no Telegram @username" in h.last.text
 
 
-async def test_two_games_each_get_their_own_questions(h):
+async def test_several_games_each_ask_rank_and_server_and_all_show_on_the_card(h):
     await h.say("/start")
     await h.tap("reg:begin")
     await h.tap("name:use")
@@ -87,23 +84,21 @@ async def test_two_games_each_get_their_own_questions(h):
     await h.tap("age:ok")
     await h.tap("gender:male")
     await h.say(photo=True)
-    await h.tap(f"games:toggle:{await game_id(h, 'valorant')}")
-    await h.tap(f"games:toggle:{await game_id(h, 'brawl-stars')}")
+    for slug in ("valorant", "brawl-stars", "dota-2"):
+        await h.tap(f"games:toggle:{await game_id(h, slug)}")
+    assert any(label.startswith("✅ ") for label, _ in h.buttons())  # ticked games are visible
     await h.tap("games:done")
-    assert "Riot ID" in h.last.text
-    await h.say("Player #EUW1")
-    await h.tap_first("rank:")
-    await h.tap_first("server:")
-    assert "Player Tag" in h.last.text  # now asks for the second game
-    await h.say("2pp0q8l")
-    await h.tap_first("rank:")
-    await h.tap_first("server:")
+    for name in ("Valorant", "Brawl Stars", "Dota 2"):
+        assert name in h.last.text and "rank" in h.last.text
+        await h.tap_first("rank:")
+        assert name in h.last.text and "server" in h.last.text
+        await h.tap_first("server:")
     await h.say("hi there")
-    await h.tap("look:squad")
-    await h.tap("style:competitive")
+    assert "Your profile is ready" in h.last.text
     async with h.sessions() as s:
-        ids = sorted((await s.scalars(select(UserGame.player_id))).all())
-    assert ids == ["#2PP0Q8L", "Player#EUW1"]
+        assert len((await s.scalars(select(UserGame))).all()) == 3
+    await h.tap("prof:view")
+    assert all(name in h.last.text for name in ("Valorant", "Brawl Stars", "Dota 2"))
 
 
 # ── validation ───────────────────────────────────────────────────────────────
@@ -156,37 +151,11 @@ async def test_bio_and_name_refuse_links_and_contacts(h):
     assert "links, @usernames or phone numbers" in h.last.text
 
 
-async def test_invalid_player_id_is_rejected(h):
-    await h.say("/start")
-    await h.tap("reg:begin")
-    await h.tap("name:use")
-    await h.tap("country:UZ")
-    await h.say("Tashkent")
-    await h.say("20")
-    await h.tap("age:ok")
-    await h.tap("gender:skip")
-    await h.say(photo=True)
-    await h.tap(f"games:toggle:{await game_id(h, 'pubg-mobile')}")
-    await h.tap("games:done")
-    await h.say("not an id")
-    assert "doesn't look like a valid Character ID" in h.last.text
-
-
-async def test_same_player_id_cannot_be_used_by_two_accounts(h):
-    await register(h, uid=1, username="alex")
-    await h.say("/start", uid=2, username="bob")
-    await h.tap("reg:begin", uid=2, username="bob")
-    await h.tap("name:use", uid=2, username="bob")
-    await h.tap("country:UZ", uid=2, username="bob")
-    await h.say("Tashkent", uid=2, username="bob")
-    await h.say("20", uid=2, username="bob")
-    await h.tap("age:ok", uid=2, username="bob")
-    await h.tap("gender:skip", uid=2, username="bob")
-    await h.say(photo=True, uid=2, username="bob")
-    await h.tap(f"games:toggle:{await game_id(h, 'pubg-mobile')}", uid=2, username="bob")
-    await h.tap("games:done", uid=2, username="bob")
-    await h.say("5123456789", uid=2, username="bob")
-    assert "already linked to another GamerMeet account" in h.last.text
+async def test_no_game_id_looking_for_or_play_style_is_asked(h):
+    await register(h)
+    everything = "\n".join(m.text + " ".join(label for row in m.markup for label, _ in row) for m in h.fake.sent)
+    for gone in ("Character ID", "looking for?", "like to play?", "Duo partner", "Hardcore"):
+        assert gone not in everything
 
 
 async def test_must_pick_a_game_before_continuing(h):
@@ -226,10 +195,10 @@ async def test_my_profile_shows_card_in_the_spec_format(h):
     await register(h)
     await h.tap("prof:view")
     card = h.last.text
-    assert "PUBG MOBILE" in card
-    assert "👤 Alex, 17" in card
+    assert "PUBG Mobile" in card and "🏆" in card
+    assert "Alex, 17" in card
     assert "Uzbekistan" in card and "Tashkent" in card
-    assert "🆔 Character ID: <code>5123456789</code>" in card
+    assert "🆔" not in card and "🎯" not in card and "🕹" not in card
     assert "“Looking for a duo”" in card
 
 
@@ -243,7 +212,7 @@ async def test_hide_age_removes_it_from_the_card(h):
     await register(h)
     await h.tap("set:age")
     await h.tap("prof:view")
-    assert "👤 Alex\n" in h.last.text and "Alex, 17" not in h.last.text
+    assert "👤 <b>Alex</b>\n" in h.last.text and "Alex, 17" not in h.last.text
 
 
 async def test_edit_name(h):
@@ -297,17 +266,17 @@ async def test_add_a_second_game_then_cannot_remove_the_last(h):
     assert any("at least one game" in s.text for s in h.fake.sent if s.name == "AnswerCallbackQuery")
 
 
-async def test_edit_an_existing_game_replaces_its_id(h):
+async def test_edit_an_existing_game_changes_its_rank(h):
     await register(h)
     pubg = await game_id(h, "pubg-mobile")
+    async with h.sessions() as s:
+        before = (await s.scalars(select(UserGame))).one().rank_id
     await h.tap(f"mg:edit:{pubg}")
-    assert "Character ID" in h.last.text
-    await h.say("5999999999")
-    await h.tap_first("rank:")
+    assert "rank" in h.last.text
+    await h.tap(h.datas()[2])
     await h.tap_first("server:")
     async with h.sessions() as s:
-        entry = (await s.scalars(select(UserGame))).one()
-    assert entry.player_id == "5999999999"
+        assert (await s.scalars(select(UserGame))).one().rank_id != before
 
 
 # ── settings ─────────────────────────────────────────────────────────────────

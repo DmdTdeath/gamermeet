@@ -137,7 +137,7 @@ async def show_next(
 
 
 async def _caption(session: AsyncSession, user: User, lang: str, ctx: Ctx, card: CardData) -> str:
-    text = render_card(card.profile, card.entry, lang, show_age=card.show_age)
+    text = render_card(card.profile, card.entries, lang, show_age=card.show_age)
     kind = await session.scalar(
         select(Swipe.kind).where(Swipe.from_user_id == card.user.id, Swipe.to_user_id == user.id)
     )
@@ -256,7 +256,7 @@ async def _notify_super_like(
     if card is None:
         return
     caption = t(target.language, "tag.super") + "\n\n" + render_card(
-        card.profile, card.entry, target.language, show_age=card.show_age
+        card.profile, card.entries, target.language, show_age=card.show_age
     )
     await safe_send(
         callback.bot.send_photo, target.tg_id, card.profile.photo_file_id,

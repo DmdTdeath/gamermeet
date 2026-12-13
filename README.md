@@ -2,14 +2,14 @@
 
 A Telegram bot where gamers find teammates: swipe through player cards, filter by game, rank, country and server, and match with players who like you back. Bot: `@gamermeetbot`.
 
-GamerMeet is not affiliated with any game publisher. Ranks and player IDs are entered by users and are never verified.
+GamerMeet is not affiliated with any game publisher. Ranks are entered by users and are never verified.
 
 **Status: Stage 5 of 5, code complete.** Registration, profiles, settings, Premium (Telegram Stars), finding players, likes, super likes, matches, block, report, search filters, the admin panel and all ten languages are built and tested against a fake Telegram. It has **not** yet been run against real Telegram, PostgreSQL, Redis or Docker: do that first (see "Before you go live"). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design, rules and stage plan.
 
 ## What works now
 
-- Welcome screen, then registration: name, country, city, age, gender, photo, games (ID, rank and server for each), bio, what you are looking for, play style.
-- 12 games with their own ID formats, ranks and servers. IDs are checked for format and cannot be shared between accounts.
+- Welcome screen, then registration: name, country (five main ones, or Other, or type it), city, age, gender (male, female or skip), photo, one or more games (rank and server for each), bio.
+- 12 games with their own ranks and servers. The card lists all a player's games with ranks, and players who share a game with you are shown first. Game IDs, play style and "looking for" are not asked.
 - My Profile card, editing any field, adding and removing games.
 - Settings: hide age, hide profile, alerts, delete account (erases personal data).
 - Premium: 1, 3 (−5%), 6 (−10%) and 12 (−15%) months, paid with Stars.
@@ -18,7 +18,8 @@ GamerMeet is not affiliated with any game publisher. Ranks and player IDs are en
 - Daily limits: free users get 10 likes and 1 super like a day (UTC), skips are unlimited. Premium has unlimited likes (60 an hour as a safety cap) and 5 super likes a day.
 - Likes screen: free users see counts and can open their super likes; Premium can also open the list of normal likes.
 - My Matches: list, profile view with an Open chat button, unmatch (asks first; the pair never meets again).
-- Search Filters: game, rank range, server, country, city, age range, gender, play style, looking for, reset. Age filters can only narrow the age rules, never cross the under-18 / adult wall.
+- Search Filters: game, rank range, server, country, city, age range, gender, reset. Age filters can only narrow the age rules, never cross the under-18 / adult wall.
+- Age can be changed in the profile once every 30 days, but never across the under-18 / 18+ line by the user (17 to 18 is allowed). Deleting the account does not reset this. Admins can correct any age.
 - Reports: seven reasons plus optional details; one open report per reporter and player.
 - Admin panel (`/admin`, only for the Telegram IDs in `ADMIN_IDS`, English only):
   - Statistics: users, activity, premium, matches, likes, reports, payments, players per game, top countries.

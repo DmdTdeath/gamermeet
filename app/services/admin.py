@@ -23,6 +23,7 @@ from app.db.models import (
     UserGame,
 )
 from app.services.premium import add_months, extend_premium, is_premium
+from app.services.profiles import purge_cross_group_links
 
 BAN_REASON_MAX = 300
 
@@ -237,7 +238,14 @@ async def correct_age(
         return "invalid"
     profile = await session.get(Profile, user_id)
     if profile is None:
-        return "missing"
+        user = await session.get(User, user_id)
+        if user is None or user.past_birth_year is None:
+            return "missing"
+        # A deleted account whose remembered age is wrong: fix it so they can register again.
+        old_age = year - user.past_birth_year
+        user.past_birth_year = birth_year_from_age(new_age, year)
+        await log_action(session, admin_tg_id, "correct_age", "user", user_id, old=old_age, new=new_age, links_removed=0)
+        return "ok"
     old_age = year - profile.birth_year
     profile.birth_year = birth_year_from_age(new_age, year)
     removed = 0
@@ -247,33 +255,6 @@ async def correct_age(
         session, admin_tg_id, "correct_age", "user", user_id, old=old_age, new=new_age, links_removed=removed
     )
     return "ok"
-
-
-async def purge_cross_group_links(session: AsyncSession, user_id: int, year: int) -> int:
-    """Delete likes, skips and matches between this user and anyone on the other side of 18."""
-    profile = await session.get(Profile, user_id)
-    adult_cutoff = year - ADULT_AGE  # birth_year <= cutoff means 18 or older
-    me_adult = profile.birth_year <= adult_cutoff
-    others = select(Profile.user_id).where(
-        Profile.birth_year > adult_cutoff if me_adult else Profile.birth_year <= adult_cutoff
-    )
-    swipes = await session.execute(
-        delete(Swipe).where(
-            or_(
-                and_(Swipe.from_user_id == user_id, Swipe.to_user_id.in_(others)),
-                and_(Swipe.to_user_id == user_id, Swipe.from_user_id.in_(others)),
-            )
-        )
-    )
-    matches = await session.execute(
-        delete(Match).where(
-            or_(
-                and_(Match.user_a_id == user_id, Match.user_b_id.in_(others)),
-                and_(Match.user_b_id == user_id, Match.user_a_id.in_(others)),
-            )
-        )
-    )
-    return int((swipes.rowcount or 0) + (matches.rowcount or 0))
 
 
 # ── Premium by hand ──────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 # GamerMeet — Architecture
 
 A Telegram matchmaking platform for gamers. Bot: `@gamermeetbot`.
-Not affiliated with, or officially integrated with, any game publisher. Ranks and IDs are entered by the user and never verified or invented by the bot.
+Not affiliated with, or officially integrated with, any game publisher. Ranks are entered by the user and never verified or invented by the bot.
 
 ## Stack
 
@@ -51,7 +51,7 @@ users ─1:1─ profiles           (birth_year, never a raw age)
 broadcasts, admin_actions      (admin side)
 ```
 
-- **Player IDs** live in `user_games.player_id` (display) and `player_id_norm` (uniqueness).
+- **Player IDs** are no longer asked (migration 0002 made the columns optional; old values are kept). The same applies to `looking_for` and `play_style`.
 - **Likes** are the `swipes` table: `kind` is `like`, `super` or `skip`. One row per ordered pair.
 - **Games, ranks, servers** are database rows, so admins edit them from the admin panel. `app/data/catalog.py` only seeds a game the first time it is missing.
 - Enums are short strings with `CHECK` constraints, so adding a value is a one-line migration.
@@ -62,7 +62,6 @@ broadcasts, admin_actions      (admin side)
 | Rule | Enforced by |
 |---|---|
 | One account per Telegram user | `users.tg_id` unique |
-| One account per in-game ID | `user_games (game_id, player_id_norm)` unique |
 | One entry per game per user | `user_games (user_id, game_id)` unique |
 | No self-likes, self-blocks | `CHECK from_user_id <> to_user_id` |
 | One match per pair, order-independent | `CHECK user_a_id < user_b_id` + unique pair |
@@ -75,7 +74,7 @@ broadcasts, admin_actions      (admin side)
 
 ### Age (`app/core/age_policy.py`, tested against every age pair)
 
-- Age is asked at registration, is required, and cannot be changed afterwards (an admin can correct it). It is required because the wall below cannot work for someone who skips it. It can be hidden on the card.
+- Age is asked at registration, is required, and can be hidden on the card. Users can change it themselves at most once in 30 days and never across the under-18 / 18+ line, except 17 to 18, which removes all links with minors. An admin can make any correction. Deleting an account keeps the birth year (`users.past_birth_year`) so it cannot be re-created in the other group.
 - 13 is the lowest age: Telegram itself requires 13.
 - **Under 18:** sees only players aged 13–17, within 2 years of their own age. Filters can narrow this, never widen it. Example: a 16-year-old sees 14, 15, 16, 17.
 - **18 and over:** sees only adults. Default: the same age or older, up to 99. Filters can change the range, but never below 18.
@@ -97,7 +96,7 @@ broadcasts, admin_actions      (admin side)
 
 ## Core flows
 
-**Registration** (FSM in Redis): name → country → city → age (confirmed, then locked) → gender (optional) → photo → games → per game: ID, rank, server → bio → looking for → play style. The same step handlers are used for editing a single field.
+**Registration** (FSM in Redis): name → country → city → age (confirmed) → gender (optional) → photo → one or more games → per game: rank, server → bio. Profile editing uses the same step handlers.
 
 **Discovery** (Stage 3, done): one card at a time. The candidate query excludes: self, banned, deleted or hidden users, anyone blocked in either direction, anyone already liked or super-liked, anyone skipped in the last 7 days, anyone already matched or unmatched. It applies the age rules above, then the saved filters. Order: super-likers first, then most recently active, random tie-break. Each card is a single indexed query, so no Redis batch cache is used; seen/liked/skipped state lives in the `swipes` table, which survives restarts. The Likes screens use the same query with the age wall and blocks but ignore saved filters.
 
@@ -107,9 +106,9 @@ broadcasts, admin_actions      (admin side)
 
 ## Anti-abuse
 
-- Telegram cannot prove one person has one account. What we do: unique `tg_id`; unique in-game ID per game (banned users keep theirs reserved); soft delete, so a deleted or banned account keeps its ban and blocks against it survive; a Telegram `@username` is required before matching; rate limits per user.
+- Telegram cannot prove one person has one account. What we do: unique `tg_id`; soft delete, so a deleted or banned account keeps its ban, its age group and blocks against it.
 - Names and bios may not contain links, `@usernames` or phone numbers. Contacts are shared only after a match.
-- Known limit: nobody can stop a user from typing someone else's game ID. `stolen_id` is a report reason, and admins can release an ID.
+- Known limit: without game IDs nothing ties an account to a real game profile. A person could still use a second Telegram account to pick a different age.
 
 ## Privacy
 

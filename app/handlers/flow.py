@@ -8,38 +8,35 @@ edited fields (edit).
 
 from __future__ import annotations
 
-import logging
+from datetime import UTC, datetime
 
 from aiogram import F, Router
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.age_policy import MIN_AGE
+from app.core.age_policy import MIN_AGE, age_change_problem, age_from_birth_year
 from app.core.countries import country_name, search_countries
 from app.core.i18n import t
-from app.core.validators import clean_text, has_contact_or_link, normalize_city, normalize_player_id, parse_age
-from app.db.models import Gender, LookingFor, PlayStyle, Rank, Server, User
+from app.core.validators import clean_text, has_contact_or_link, normalize_city, parse_age
+from app.db.models import Rank, Server, User
 from app.services import profiles as svc
 from app.states import Flow
 from app.ui import keyboards as kb
 from app.ui.helpers import esc, show
 from app.ui.screens import show_main_menu, show_profile
 
-log = logging.getLogger(__name__)
 router = Router(name="flow")
 
-REG_STEPS = ["name", "country", "city", "age", "gender", "photo", "games", "bio", "looking_for", "style"]
+REG_STEPS = ["name", "country", "city", "age", "gender", "photo", "games", "bio"]
 EDIT_STEPS = {
     "name": ["name"],
     "photo": ["photo"],
     "location": ["country", "city"],
     "bio": ["bio"],
     "gender": ["gender"],
-    "looking_for": ["looking_for"],
-    "style": ["style"],
+    "age": ["age"],
 }
 
 
@@ -135,12 +132,6 @@ async def prompt(
         await state.set_state(Flow.bio)
         rows = [[kb.btn(t(lang, "btn.skip"), "bio:skip")]]
         await show(event, t(lang, "reg.bio"), kb.build(rows + kb.cancel_row(lang, edit)))
-    elif step == "looking_for":
-        await state.set_state(Flow.looking_for)
-        await show(event, t(lang, "reg.looking_for"), kb.looking_for_picker(lang, edit))
-    elif step == "style":
-        await state.set_state(Flow.style)
-        await show(event, t(lang, "reg.style"), kb.style_picker(lang, edit))
     else:  # pragma: no cover - a programming error, not user input
         raise ValueError(f"unknown step {step!r}")
 
@@ -149,20 +140,10 @@ async def finish(
     event: Message | CallbackQuery, state: FSMContext, session: AsyncSession, lang: str, user: User
 ) -> None:
     data = await state.get_data()
-    try:
-        if data["mode"] == "reg":
-            await svc.create_profile(session, user, data)
-        else:
-            await svc.apply_edit(session, user, data)
-    except IntegrityError:
-        # Someone registered the same in-game ID between our check and the save.
-        await session.rollback()
-        await state.update_data(
-            pos=data["steps"].index("games"), queue=[], results=[], selected=[], current=None
-        )
-        await show(event, t(lang, "err.player_id_taken_race"))
-        await prompt("games", event, state, session, lang, user)
-        return
+    if data["mode"] == "reg":
+        await svc.create_profile(session, user, data)
+    else:
+        await svc.apply_edit(session, user, data)
 
     await state.clear()
     if data["mode"] == "reg":
@@ -224,6 +205,12 @@ async def on_country_button(
     await advance(callback, state, session, lang, user)
 
 
+@router.callback_query(Flow.country, F.data == "countries:more")
+async def more_countries(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
+    edit = (await state.get_data()).get("mode") == "edit"
+    await show(callback, t(lang, "reg.country"), kb.country_picker(lang, edit, more=True))
+
+
 @router.message(Flow.country, F.text)
 async def on_country_text(message: Message, lang: str) -> None:
     codes = search_countries(message.text, lang)
@@ -243,17 +230,38 @@ async def on_city(message: Message, state: FSMContext, session: AsyncSession, us
     await advance(message, state, session, lang, user)
 
 
-# ── age (registration only: it cannot be edited later) ───────────────────────
+# ── age ──────────────────────────────────────────────────────────────────────
+async def _age_problem(state: FSMContext, session: AsyncSession, user: User, age: int) -> str | None:
+    """Why this user may not give this age, as a translation key, or None."""
+    now = datetime.now(UTC)
+    if (await state.get_data()).get("mode") == "edit":
+        profile = await svc.load_profile(session, user.id)
+        birth_year, changed_at = profile.birth_year, profile.age_changed_at
+    else:  # someone who deleted their account cannot come back on the other side of 18
+        birth_year, changed_at = user.past_birth_year, None
+    if birth_year is None:
+        return None
+    problem = age_change_problem(age_from_birth_year(birth_year, now.year), age, changed_at, now)
+    return f"err.age_{problem}" if problem else None
+
+
 @router.message(Flow.age, F.text)
-async def on_age(message: Message, state: FSMContext, lang: str) -> None:
+async def on_age(message: Message, state: FSMContext, session: AsyncSession, user: User, lang: str) -> None:
     age = parse_age(message.text, MIN_AGE)
     if age is None:
         key = "err.age_young" if message.text.strip().isdecimal() and int(message.text.strip()) < MIN_AGE else "err.age"
         await message.answer(t(lang, key))
         return
+    problem = await _age_problem(state, session, user, age)
+    if problem:
+        edit = (await state.get_data()).get("mode") == "edit"
+        await message.answer(t(lang, problem), reply_markup=kb.build(kb.cancel_row(lang, edit)) if edit else None)
+        return
     await state.update_data(age=age)
     await state.set_state(Flow.age_confirm)
+    edit = (await state.get_data()).get("mode") == "edit"
     rows = [[kb.btn(t(lang, "age.yes", age=age), "age:ok"), kb.btn(t(lang, "age.redo"), "age:redo")]]
+    rows += kb.cancel_row(lang, edit)
     await message.answer(t(lang, "reg.age_confirm", age=age), reply_markup=kb.build(rows))
 
 
@@ -267,11 +275,11 @@ async def age_redo(callback: CallbackQuery, state: FSMContext, session: AsyncSes
     await prompt("age", callback, state, session, lang, user)
 
 
-# ── gender, photo, bio, looking for, style ───────────────────────────────────
+# ── gender, photo, bio ───────────────────────────────────────────────────────
 @router.callback_query(Flow.gender, F.data.startswith("gender:"))
 async def on_gender(callback: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, lang: str) -> None:
     value = _arg(callback)
-    if value != "skip" and value not in {g.value for g in Gender}:
+    if value != "skip" and value not in {g.value for g in kb.SELECTABLE_GENDERS}:
         await callback.answer(t(lang, "err.expired"), show_alert=True)
         return
     await state.update_data(gender=None if value == "skip" else value)
@@ -308,29 +316,7 @@ async def on_bio(message: Message, state: FSMContext, session: AsyncSession, use
     await advance(message, state, session, lang, user)
 
 
-@router.callback_query(Flow.looking_for, F.data.startswith("look:"))
-async def on_looking_for(
-    callback: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, lang: str
-) -> None:
-    value = _arg(callback)
-    if value not in {v.value for v in LookingFor}:
-        await callback.answer(t(lang, "err.expired"), show_alert=True)
-        return
-    await state.update_data(looking_for=value)
-    await advance(callback, state, session, lang, user)
-
-
-@router.callback_query(Flow.style, F.data.startswith("style:"))
-async def on_style(callback: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, lang: str) -> None:
-    value = _arg(callback)
-    if value not in {v.value for v in PlayStyle}:
-        await callback.answer(t(lang, "err.expired"), show_alert=True)
-        return
-    await state.update_data(style=value)
-    await advance(callback, state, session, lang, user)
-
-
-# ── games: pick, then ID / rank / server for each ────────────────────────────
+# ── games: pick one or more, then rank and server for each ───────────────────
 @router.callback_query(Flow.games, F.data.startswith("games:toggle:"))
 async def toggle_game(callback: CallbackQuery, state: FSMContext, session: AsyncSession, lang: str) -> None:
     game_id = _int_arg(callback)
@@ -375,34 +361,12 @@ async def ask_next_game(
         await advance(event, state, session, lang, user)
         return
     await state.update_data(queue=queue, current={"game_id": game.id})
-    await state.set_state(Flow.player_id)
-    text = t(lang, "reg.player_id", game=esc(game.name), label=esc(game.id_label), example=esc(game.id_example))
-    await show(event, text, kb.build(kb.cancel_row(lang, data.get("mode") == "edit")))
-
-
-@router.message(Flow.player_id, F.text)
-async def on_player_id(message: Message, state: FSMContext, session: AsyncSession, user: User, lang: str) -> None:
-    data = await state.get_data()
-    game = await svc.get_game(session, data["current"]["game_id"])
-    if game is None:
-        await state.update_data(queue=data["queue"][1:])
-        await ask_next_game(message, state, session, lang, user)
-        return
-    pid = normalize_player_id(game.slug, game.id_pattern, message.text)
-    if pid is None:
-        await message.answer(
-            t(lang, "err.player_id", label=esc(game.id_label), game=esc(game.name), example=esc(game.id_example))
-        )
-        return
-    if await svc.player_id_taken(session, game.id, pid.norm, user.id):
-        await message.answer(t(lang, "err.player_id_taken", label=esc(game.id_label), game=esc(game.name)))
-        return
-    await state.update_data(current={**data["current"], "player_id": pid.display, "norm": pid.norm})
     await state.set_state(Flow.rank)
     ranks = await svc.game_ranks(session, game.id)
-    await message.answer(
+    await show(
+        event,
         t(lang, "reg.rank", game=esc(game.name)),
-        reply_markup=kb.ranks_picker(lang, ranks, data.get("mode") == "edit"),
+        kb.ranks_picker(lang, ranks, data.get("mode") == "edit"),
     )
 
 

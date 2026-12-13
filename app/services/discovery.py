@@ -63,10 +63,6 @@ def _apply_filters(stmt, prefs: UserPreference):
         stmt = stmt.where(Profile.city_norm == prefs.filter_city_norm)
     if prefs.filter_gender:
         stmt = stmt.where(Profile.gender == prefs.filter_gender)
-    if prefs.filter_play_style:
-        stmt = stmt.where(Profile.play_style == prefs.filter_play_style)
-    if prefs.filter_looking_for:
-        stmt = stmt.where(Profile.looking_for == prefs.filter_looking_for)
 
     ug, rk = aliased(UserGame), aliased(Rank)
     owns = select(ug.id).join(rk, rk.id == ug.rank_id).where(ug.user_id == User.id)
@@ -116,7 +112,10 @@ async def next_candidate(
             (exists().where(liked_me.from_user_id == User.id, liked_me.to_user_id == viewer_id, liked_me.kind == "super"), 0),
             else_=1,
         )
-        stmt = stmt.order_by(super_first, User.last_active_at.desc(), User.id).limit(1)
+        mine, theirs = aliased(UserGame), aliased(UserGame)
+        my_games = select(mine.game_id).where(mine.user_id == viewer_id)
+        shared_first = case((exists().where(theirs.user_id == User.id, theirs.game_id.in_(my_games)), 0), else_=1)
+        stmt = stmt.order_by(super_first, shared_first, User.last_active_at.desc(), User.id).limit(1)
     else:
         # People who already like you are never hidden by your filters or the 2-year window,
         # but the minor / adult wall still applies.
@@ -147,7 +146,7 @@ async def can_interact(session: AsyncSession, viewer_id: int, viewer_age: int, t
 class CardData:
     user: User
     profile: Profile
-    entry: UserGame
+    entries: list[UserGame]
     show_age: bool
 
 
@@ -159,8 +158,7 @@ async def load_card(
     entries = await profile_svc.load_entries(session, candidate_id)
     if user is None or profile is None or not entries:
         return None
-    # Show the game the viewer filtered by, else one both play, else the candidate's main game.
-    entry = next((e for e in entries if e.game_id == filter_game_id), None)
-    entry = entry or next((e for e in entries if e.game_id in viewer_game_ids), None) or entries[0]
+    # The game the viewer filtered by comes first, then games both play (a stable sort keeps the rest).
+    entries.sort(key=lambda e: (e.game_id != filter_game_id, e.game_id not in viewer_game_ids))
     prefs = await session.get(UserPreference, candidate_id)
-    return CardData(user=user, profile=profile, entry=entry, show_age=prefs.show_age if prefs else True)
+    return CardData(user=user, profile=profile, entries=entries, show_age=prefs.show_age if prefs else True)

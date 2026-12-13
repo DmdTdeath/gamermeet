@@ -9,19 +9,39 @@ Rules:
   below 18.
 - Minors and adults are never shown to each other, whatever the filters say.
 
+Changing your own age: you can never move yourself between the two groups, except
+17 -> 18 (a birthday), and at most once in 30 days. Anything else needs an admin.
+
 Ages are stored as a birth year (see Profile.birth_year), so they move up on their own.
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 MIN_AGE = 13
 ADULT_AGE = 18
 MAX_AGE = 99
 MINOR_GAP = 2
+AGE_CHANGE_COOLDOWN = timedelta(days=30)
 
 
 def is_minor(age: int) -> bool:
     return age < ADULT_AGE
+
+
+def age_change_problem(current: int, new: int, changed_at: datetime | None, now: datetime) -> str | None:
+    """Why a user may not change their own age: "group", "cooldown", or None if they may."""
+    if new == current:
+        return None
+    if is_minor(current) != is_minor(new) and not (current == ADULT_AGE - 1 and new == ADULT_AGE):
+        return "group"
+    if changed_at is not None:
+        if changed_at.tzinfo is None:  # SQLite drops the timezone
+            changed_at = changed_at.replace(tzinfo=UTC)
+        if now - changed_at < AGE_CHANGE_COOLDOWN:
+            return "cooldown"
+    return None
 
 
 def hard_bounds(age: int) -> tuple[int, int]:

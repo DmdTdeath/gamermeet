@@ -5,8 +5,8 @@ class Flow(StatesGroup):
     """Registration and profile editing share these steps.
 
     FSM data keys: mode ("reg" | "edit"), steps (list of step names), pos (index into steps),
-    plus the collected values: name, country, city, age, gender, photo, bio, looking_for,
-    style, and for games: queue, current, results.
+    plus the collected values: name, country, city, age, gender, photo, bio,
+    and for games: queue, current, results.
     """
 
     name = State()
@@ -17,12 +17,9 @@ class Flow(StatesGroup):
     gender = State()
     photo = State()
     games = State()
-    player_id = State()
     rank = State()
     server = State()
     bio = State()
-    looking_for = State()
-    style = State()
 
 
 class FilterInput(StatesGroup):

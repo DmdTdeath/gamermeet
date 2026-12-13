@@ -5,11 +5,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.age_policy import birth_year_from_age
+from app.core.age_policy import ADULT_AGE, age_from_birth_year, birth_year_from_age, is_minor
 from app.db.models import (
     Block,
     Game,
@@ -61,17 +61,9 @@ async def load_entries(session: AsyncSession, user_id: int) -> list[UserGame]:
     return list((await session.scalars(stmt)).all())
 
 
-async def player_id_taken(session: AsyncSession, game_id: int, norm: str, user_id: int) -> bool:
-    """True if another account already uses this in-game ID (banned accounts keep theirs reserved)."""
-    stmt = select(func.count()).select_from(UserGame).where(
-        UserGame.game_id == game_id, UserGame.player_id_norm == norm, UserGame.user_id != user_id
-    )
-    return (await session.scalar(stmt) or 0) > 0
-
-
 # ── Writing ──────────────────────────────────────────────────────────────────
 async def save_game_entries(session: AsyncSession, user_id: int, results: list[dict[str, Any]]) -> None:
-    """Add or update the user's games. Raises IntegrityError if an in-game ID was taken meanwhile."""
+    """Add or update the user's games."""
     existing = {e.game_id: e for e in await load_entries(session, user_id)}
     has_primary = any(e.is_primary for e in existing.values())
     for r in results:
@@ -80,8 +72,6 @@ async def save_game_entries(session: AsyncSession, user_id: int, results: list[d
             entry = UserGame(user_id=user_id, game_id=r["game_id"], is_primary=not has_primary)
             has_primary = True
             session.add(entry)
-        entry.player_id = r["player_id"]
-        entry.player_id_norm = r["norm"]
         entry.rank_id = r["rank_id"]
         entry.server_id = r["server_id"]
     await session.flush()
@@ -101,8 +91,6 @@ async def create_profile(session: AsyncSession, user: User, data: dict[str, Any]
     profile.city_norm = data["city_norm"]
     profile.photo_file_id = data["photo"]
     profile.bio = data.get("bio", "")
-    profile.looking_for = data["looking_for"]
-    profile.play_style = data["style"]
     profile.is_visible = True
 
     # A returning user (after deleting the account) starts with fresh entries.
@@ -133,13 +121,45 @@ async def apply_edit(session: AsyncSession, user: User, data: dict[str, Any]) ->
         profile.photo_file_id = data["photo"]
     if "bio" in steps:
         profile.bio = data.get("bio", "")
-    if "looking_for" in steps:
-        profile.looking_for = data["looking_for"]
-    if "style" in steps:
-        profile.play_style = data["style"]
+    if "age" in steps:  # the handler has already checked that the user may make this change
+        now = datetime.now(UTC)
+        old_age = age_from_birth_year(profile.birth_year, now.year)
+        if data["age"] != old_age:
+            profile.birth_year = birth_year_from_age(data["age"], now.year)
+            profile.age_changed_at = now
+            if is_minor(old_age) != is_minor(data["age"]):
+                await session.flush()
+                await purge_cross_group_links(session, user.id, now.year)
     if "games" in steps:
         await save_game_entries(session, user.id, data["results"])
     await session.flush()
+
+
+async def purge_cross_group_links(session: AsyncSession, user_id: int, year: int) -> int:
+    """Delete likes, skips and matches between this user and anyone on the other side of 18."""
+    profile = await session.get(Profile, user_id)
+    adult_cutoff = year - ADULT_AGE  # birth_year <= cutoff means 18 or older
+    me_adult = profile.birth_year <= adult_cutoff
+    others = select(Profile.user_id).where(
+        Profile.birth_year > adult_cutoff if me_adult else Profile.birth_year <= adult_cutoff
+    )
+    swipes = await session.execute(
+        delete(Swipe).where(
+            or_(
+                and_(Swipe.from_user_id == user_id, Swipe.to_user_id.in_(others)),
+                and_(Swipe.to_user_id == user_id, Swipe.from_user_id.in_(others)),
+            )
+        )
+    )
+    matches = await session.execute(
+        delete(Match).where(
+            or_(
+                and_(Match.user_a_id == user_id, Match.user_b_id.in_(others)),
+                and_(Match.user_b_id == user_id, Match.user_a_id.in_(others)),
+            )
+        )
+    )
+    return int((swipes.rowcount or 0) + (matches.rowcount or 0))
 
 
 async def remove_game(session: AsyncSession, user_id: int, game_id: int) -> bool:
@@ -160,6 +180,9 @@ async def delete_account(session: AsyncSession, user: User) -> None:
     the user row (so a ban holds), blocks against this user, reports, payments,
     and, for banned users only, their reserved game IDs."""
     uid = user.id
+    profile = await session.get(Profile, uid)
+    if profile is not None:
+        user.past_birth_year = profile.birth_year
     await session.execute(delete(Swipe).where(or_(Swipe.from_user_id == uid, Swipe.to_user_id == uid)))
     await session.execute(delete(Match).where(or_(Match.user_a_id == uid, Match.user_b_id == uid)))
     await session.execute(delete(Block).where(Block.blocker_id == uid))

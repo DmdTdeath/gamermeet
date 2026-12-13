@@ -45,7 +45,7 @@ def user_text(s: svc.UserSummary) -> str:
         status = t(L, "adm.status.new")
     premium = u.premium_until.date().isoformat() if is_premium(u.premium_until) else "—"
     games = "\n".join(
-        f"• {esc(name)}: {esc(pid)}" + (f" ({esc(rank)})" if rank else "") for name, pid, rank in s.games[:6]
+        f"• {esc(name)}" + (f": {esc(pid)}" if pid else "") + (f" ({esc(rank)})" if rank else "") for name, pid, rank in s.games[:6]
     )
     who = f"@{esc(u.tg_username)}" if u.tg_username else "—"
     if p is not None:

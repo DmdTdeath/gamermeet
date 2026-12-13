@@ -15,7 +15,7 @@ from app.core.age_policy import MAX_AGE, MIN_AGE, age_from_birth_year, effective
 from app.core.countries import country_flag, country_name, search_countries
 from app.core.i18n import t
 from app.core.validators import normalize_city
-from app.db.models import Gender, LookingFor, PlayStyle, Rank, Server, User
+from app.db.models import Rank, Server, User
 from app.filters import IsRegistered
 from app.services import profiles as svc
 from app.states import FilterInput
@@ -89,8 +89,6 @@ async def _value_lines(session: AsyncSession, user: User, lang: str) -> tuple[st
         f"🎂 {t(lang, 'fil.age')}: {age_text}",
         f"   <i>{note}</i>",
         f"⚧ {t(lang, 'fil.gender')}: {pick('gender', prefs.filter_gender)}",
-        f"🕹 {t(lang, 'fil.style')}: {pick('style', prefs.filter_play_style)}",
-        f"🎯 {t(lang, 'fil.looking_for')}: {pick('looking', prefs.filter_looking_for)}",
     ]
     return "\n".join(lines), game is not None
 
@@ -105,7 +103,6 @@ async def show_filters(event: Message | CallbackQuery, session: AsyncSession, us
     rows += [
         [b(f"🌍 {t(lang, 'fil.country')}", "f:country"), b(f"🏙 {t(lang, 'fil.city')}", "f:city")],
         [b(f"🎂 {t(lang, 'fil.age')}", "f:age"), b(f"⚧ {t(lang, 'fil.gender')}", "f:gen")],
-        [b(f"🕹 {t(lang, 'fil.style')}", "f:sty"), b(f"🎯 {t(lang, 'fil.looking_for')}", "f:lf")],
         [b(t(lang, "fil.reset"), "f:reset")],
         [b(t(lang, "fil.search"), "menu:find"), b(t(lang, "btn.menu"), "menu:main")],
     ]
@@ -240,9 +237,21 @@ def _num(callback: CallbackQuery) -> int | None:
 @router.callback_query(F.data == "f:country")
 async def ask_country(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
     await state.set_state(FilterInput.country)
-    rows = [[kb.btn(f"{country_flag(c)} {country_name(c, lang)}", f"f:sc:{c}")] for c in kb.POPULAR_COUNTRIES[:6]]
-    rows += [_any_row(lang, "f:sc:any"), _back_row(lang)]
-    await show(callback, t(lang, "fil.ask_country"), kb.build(rows))
+    await show(callback, t(lang, "fil.ask_country"), _country_filter_keyboard(lang, more=False))
+
+
+@router.callback_query(F.data == "f:cmore")
+async def more_filter_countries(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
+    await state.set_state(FilterInput.country)
+    await show(callback, t(lang, "fil.ask_country"), _country_filter_keyboard(lang, more=True))
+
+
+def _country_filter_keyboard(lang: str, *, more: bool):
+    codes = kb.MAIN_COUNTRIES + (kb.MORE_COUNTRIES if more else [])
+    rows = kb.grid(kb.country_buttons(lang, codes, "f:sc"), 2)
+    if not more:
+        rows.append([kb.btn(t(lang, "btn.other_country"), "f:cmore")])
+    return kb.build(rows + [_any_row(lang, "f:sc:any"), _back_row(lang)])
 
 
 @router.message(FilterInput.country, F.text)
@@ -339,49 +348,21 @@ async def wrong_input(message: Message, lang: str) -> None:
     await message.answer(t(lang, "err.use_buttons"))
 
 
-# ── Gender, style, looking for ───────────────────────────────────────────────
-async def _choice_screen(callback: CallbackQuery, lang: str, prefix: str, values, data_prefix: str) -> None:
-    rows = [[kb.btn(t(lang, f"{prefix}.{v.value}"), f"{data_prefix}:{v.value}")] for v in values]
-    rows += [_any_row(lang, f"{data_prefix}:any"), _back_row(lang)]
-    await show(callback, t(lang, "fil.pick_one"), kb.build(rows))
-
-
+# ── Gender ───────────────────────────────────────────────────────────────────
 @router.callback_query(F.data == "f:gen")
 async def pick_gender(callback: CallbackQuery, lang: str) -> None:
-    await _choice_screen(callback, lang, "gender", Gender, "f:sgen")
-
-
-@router.callback_query(F.data == "f:sty")
-async def pick_style(callback: CallbackQuery, lang: str) -> None:
-    await _choice_screen(callback, lang, "style", PlayStyle, "f:ssty")
-
-
-@router.callback_query(F.data == "f:lf")
-async def pick_looking(callback: CallbackQuery, lang: str) -> None:
-    await _choice_screen(callback, lang, "looking", LookingFor, "f:slf")
-
-
-async def _set_choice(callback: CallbackQuery, session: AsyncSession, user: User, lang: str, field: str, allowed) -> None:
-    value = (callback.data or "").rsplit(":", 1)[-1]
-    if value != "any" and value not in {v.value for v in allowed}:
-        await callback.answer(t(lang, "err.expired"), show_alert=True)
-        return
-    prefs = await svc.get_preferences(session, user.id)
-    setattr(prefs, field, None if value == "any" else value)
-    await session.flush()
-    await show_filters(callback, session, user, lang)
+    rows = [[kb.btn(t(lang, f"gender.{g.value}"), f"f:sgen:{g.value}")] for g in kb.SELECTABLE_GENDERS]
+    rows += [_any_row(lang, "f:sgen:any"), _back_row(lang)]
+    await show(callback, t(lang, "fil.pick_one"), kb.build(rows))
 
 
 @router.callback_query(F.data.startswith("f:sgen:"))
 async def set_gender(callback: CallbackQuery, session: AsyncSession, user: User, lang: str) -> None:
-    await _set_choice(callback, session, user, lang, "filter_gender", Gender)
-
-
-@router.callback_query(F.data.startswith("f:ssty:"))
-async def set_style(callback: CallbackQuery, session: AsyncSession, user: User, lang: str) -> None:
-    await _set_choice(callback, session, user, lang, "filter_play_style", PlayStyle)
-
-
-@router.callback_query(F.data.startswith("f:slf:"))
-async def set_looking(callback: CallbackQuery, session: AsyncSession, user: User, lang: str) -> None:
-    await _set_choice(callback, session, user, lang, "filter_looking_for", LookingFor)
+    value = (callback.data or "").rsplit(":", 1)[-1]
+    if value != "any" and value not in {g.value for g in kb.SELECTABLE_GENDERS}:
+        await callback.answer(t(lang, "err.expired"), show_alert=True)
+        return
+    prefs = await svc.get_preferences(session, user.id)
+    prefs.filter_gender = None if value == "any" else value
+    await session.flush()
+    await show_filters(callback, session, user, lang)

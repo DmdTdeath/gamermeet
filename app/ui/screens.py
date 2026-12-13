@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.i18n import available_languages, t
@@ -22,6 +22,15 @@ def welcome_keyboard(lang: str) -> InlineKeyboardMarkup:
 
 async def show_welcome(event: Message | CallbackQuery, lang: str) -> None:
     await show(event, t(lang, "welcome"), welcome_keyboard(lang))
+
+
+async def show_channel_invite(message: Message, lang: str, channel_url: str) -> None:
+    """Asks a new user to follow the channel. Nothing is checked: "I followed" always continues."""
+    rows = [
+        [InlineKeyboardButton(text=t(lang, "channel.follow"), url=channel_url)],
+        [kb.btn(t(lang, "channel.done"), "chan:done")],
+    ]
+    await show(message, t(lang, "channel.text"), kb.build(rows))
 
 
 async def show_main_menu(event: Message | CallbackQuery, session: AsyncSession, user: User, lang: str) -> None:

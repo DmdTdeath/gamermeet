@@ -203,6 +203,7 @@ async def make_harness(**settings_kw: Any) -> Harness:
         await seed_catalog(s)
 
     settings_kw.setdefault("actions_per_10s", 100000)
+    settings_kw.setdefault("channel_url", "")  # tests that need the channel step set it
     settings = Settings(bot_token="123456:" + "A" * 30, **settings_kw)
     fake = FakeSession()
     bot = Bot(settings.bot_token.get_secret_value(), session=fake, default=DefaultBotProperties(parse_mode=ParseMode.HTML))

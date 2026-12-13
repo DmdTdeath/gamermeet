@@ -13,6 +13,7 @@ GamerMeet is not affiliated with any game publisher. Ranks are entered by users 
 - My Profile card, editing any field, adding and removing games.
 - Settings: hide age, hide profile, alerts, delete account (erases personal data).
 - Premium: 1, 3 (−5%), 6 (−10%) and 12 (−15%) months, paid with Stars.
+- New users who send `/start` are first asked to follow the channel in `CHANNEL_URL`. It is optional: "I followed" continues without checking. Set it empty to turn the step off.
 - Age rules: under 18 only see 13–17 within 2 years; adults only see adults.
 - Find Players: one card at a time with Like, Skip, Super Like, Block and Report. A like is secret until the other person likes back; then both get each other's @username. A super like shows the sender's card to the receiver straight away.
 - Daily limits: free users get 10 likes and 1 super like a day (UTC), skips are unlimited. Premium has unlimited likes (60 an hour as a safety cap) and 5 super likes a day.

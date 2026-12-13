@@ -23,6 +23,8 @@ class Settings(DbSettings):
     redis_url: str = "redis://localhost:6379/0"
 
     bot_username: str = Field(default="gamermeetbot", pattern=r"^[A-Za-z0-9_]{5,32}$")  # for invite links
+    # Channel new users are invited to follow before registering. Skippable; empty turns the step off.
+    channel_url: str = Field(default="https://t.me/gamersmeet", pattern=r"^(https://t\.me/[A-Za-z0-9_+\-]+)?$")
     default_language: str = "en"
     log_level: str = "INFO"
 

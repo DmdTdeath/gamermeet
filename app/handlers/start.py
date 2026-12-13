@@ -6,22 +6,38 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings
 from app.core.i18n import available_languages, t
 from app.db.models import User
 from app.handlers.flow import REG_STEPS, start_flow
 from app.ui import keyboards as kb
 from app.ui.helpers import show
-from app.ui.screens import show_main_menu, show_welcome
+from app.ui.screens import show_channel_invite, show_main_menu, show_welcome
 
 router = Router(name="start")
 
 
 @router.message(CommandStart())
+async def start_command(
+    message: Message, state: FSMContext, session: AsyncSession, user: User, lang: str, settings: Settings
+) -> None:
+    await state.clear()
+    if not user.is_registered and settings.channel_url:
+        await show_channel_invite(message, lang, settings.channel_url)
+        return
+    await show_main_menu(message, session, user, lang)
+
+
 @router.message(Command("menu"))
 @router.message(Command("cancel"))
 async def start(message: Message, state: FSMContext, session: AsyncSession, user: User, lang: str) -> None:
     await state.clear()
     await show_main_menu(message, session, user, lang)
+
+
+@router.callback_query(F.data == "chan:done")
+async def channel_done(callback: CallbackQuery, session: AsyncSession, user: User, lang: str) -> None:
+    await show_main_menu(callback, session, user, lang)  # the welcome screen for a new user
 
 
 @router.callback_query(F.data == "reg:begin")

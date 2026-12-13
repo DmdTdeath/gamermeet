@@ -12,7 +12,7 @@ from app.db.seed import seed_catalog
 from app.services.discovery import can_interact, count_incoming, next_candidate
 from app.services.matching import block_user, create_report, do_swipe, list_matches, unmatch
 from app.services.premium import limits_for
-from tests.factories import Env, add_player
+from tests.factories import Env, add_game, add_player
 
 SETTINGS = Settings(bot_token="1" * 30)
 YEAR = datetime.now(UTC).year
@@ -191,12 +191,20 @@ async def test_filters_combine(env):
     assert await feed(s, viewer) == [match]
 
 
-async def test_players_who_share_a_game_come_first(env):
+async def test_only_players_who_share_a_game_are_shown(env):
     s = env.session
-    viewer = await add_player(env.sessions, 1, game="valorant")
-    other_game = await add_player(env.sessions, 2, game="dota-2", minutes_ago=1)
-    same_game = await add_player(env.sessions, 3, game="valorant", minutes_ago=500)
-    assert await feed(s, viewer) == [same_game, other_game]
+    viewer = await add_player(env.sessions, 1, game="pubg-mobile")
+    for slug in ("dota-2", "roblox"):
+        await add_game(env.sessions, viewer, slug)
+    roblox_only = await add_player(env.sessions, 2, game="roblox")
+    valorant_only = await add_player(env.sessions, 3, game="valorant")
+    assert await feed(s, viewer) == [roblox_only]
+    assert await feed(s, roblox_only) == [viewer]  # and the other way round
+
+    prefs = await prefs_of(s, viewer)
+    prefs.filter_game_id = await s.scalar(select(Game.id).where(Game.slug == "valorant"))
+    await s.flush()
+    assert await feed(s, viewer) == [valorant_only]  # a game filter replaces the rule
 
 
 async def test_game_rank_and_server_filters(env):
@@ -247,15 +255,15 @@ async def test_liking_twice_does_not_spend_another_like(env):
     assert (await swipe(s, a, b)).status == "already"
 
 
-async def test_free_user_gets_ten_likes_then_is_stopped_but_can_still_skip(env):
+async def test_free_user_gets_five_likes_then_is_stopped_but_can_still_skip(env):
     s = env.session
     me = await add_player(env.sessions, 1)
-    others = [await add_player(env.sessions, 10 + i) for i in range(12)]
-    results = [(await swipe(s, me, o)).status for o in others[:10]]
-    assert results == ["ok"] * 10
-    assert (await swipe(s, me, others[10])).status == "limit"
-    assert (await swipe(s, me, others[10], "skip")).status == "ok"  # skips are unlimited
-    assert (await swipe(s, me, others[11], "skip")).status == "ok"
+    others = [await add_player(env.sessions, 10 + i) for i in range(7)]
+    results = [(await swipe(s, me, o)).status for o in others[:5]]
+    assert results == ["ok"] * 5
+    assert (await swipe(s, me, others[5])).status == "limit"
+    assert (await swipe(s, me, others[5], "skip")).status == "ok"  # skips are unlimited
+    assert (await swipe(s, me, others[6], "skip")).status == "ok"
 
 
 async def test_one_free_super_like_a_day(env):
@@ -267,17 +275,17 @@ async def test_one_free_super_like_a_day(env):
     assert (await swipe(s, me, b, "like")).status == "ok"  # normal likes are separate
 
 
-async def test_premium_has_unlimited_likes_and_five_super_likes(env):
+async def test_premium_has_unlimited_likes_and_ten_super_likes(env):
     s = env.session
     me = await add_player(env.sessions, 1)
-    others = [await add_player(env.sessions, 10 + i) for i in range(16)]
+    others = [await add_player(env.sessions, 10 + i) for i in range(21)]
     limiter = MemoryLimiter()
     likes = [(await swipe(s, me, o, premium=True, limiter=limiter)).status for o in others[:12]]
     assert likes == ["ok"] * 12
-    supers = [(await swipe(s, me, o, "super", premium=True)).status for o in others[12:16]]
-    assert supers == ["ok"] * 4
+    supers = [(await swipe(s, me, o, "super", premium=True)).status for o in others[12:21]]
+    assert supers == ["ok"] * 9
     extra = await add_player(env.sessions, 99)
-    assert (await swipe(s, me, extra, "super", premium=True)).status == "ok"  # the 5th
+    assert (await swipe(s, me, extra, "super", premium=True)).status == "ok"  # the 10th
     extra2 = await add_player(env.sessions, 98)
     assert (await swipe(s, me, extra2, "super", premium=True)).status == "limit"
 

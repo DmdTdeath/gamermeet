@@ -5,6 +5,8 @@ Every query here applies, whatever the source or filters:
 - the age wall (minors and adults never see each other)
 - nobody blocked in either direction
 - nobody you were ever matched with (an unmatch hides the pair for good)
+
+Searching also needs at least one game in common, unless a game is chosen in the filters.
 """
 
 from __future__ import annotations
@@ -112,10 +114,11 @@ async def next_candidate(
             (exists().where(liked_me.from_user_id == User.id, liked_me.to_user_id == viewer_id, liked_me.kind == "super"), 0),
             else_=1,
         )
-        mine, theirs = aliased(UserGame), aliased(UserGame)
-        my_games = select(mine.game_id).where(mine.user_id == viewer_id)
-        shared_first = case((exists().where(theirs.user_id == User.id, theirs.game_id.in_(my_games)), 0), else_=1)
-        stmt = stmt.order_by(super_first, shared_first, User.last_active_at.desc(), User.id).limit(1)
+        if not prefs.filter_game_id:  # choosing a game in the filters replaces the shared-game rule
+            mine, theirs = aliased(UserGame), aliased(UserGame)
+            my_games = select(mine.game_id).where(mine.user_id == viewer_id)
+            stmt = stmt.where(exists().where(theirs.user_id == User.id, theirs.game_id.in_(my_games)))
+        stmt = stmt.order_by(super_first, User.last_active_at.desc(), User.id).limit(1)
     else:
         # People who already like you are never hidden by your filters or the 2-year window,
         # but the minor / adult wall still applies.

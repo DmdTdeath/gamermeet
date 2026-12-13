@@ -106,9 +106,6 @@ async def show_next(
         rows = [[kb.btn(t(lang, "find.username_done"), "menu:find")], [kb.btn(t(lang, "btn.menu"), "menu:main")]]
         await show(event, t(lang, "find.need_username"), kb.build(rows))
         return
-    if src == "l" and not ctx.limits.sees_who_liked:
-        await show(event, t(lang, "likes.premium_only"), kb.build([[kb.btn(t(lang, "menu.premium"), "prem:home")]]))
-        return
 
     candidate_id = await next_candidate(
         session, user.id, ctx.age, ctx.prefs, src, ctx.year, datetime.now(UTC)  # type: ignore[arg-type]
@@ -143,7 +140,7 @@ async def _caption(session: AsyncSession, user: User, lang: str, ctx: Ctx, card:
     )
     if kind == "super":
         text = t(lang, "tag.super") + "\n\n" + text
-    elif kind == "like" and ctx.premium:  # free users must not learn who liked them
+    elif kind == "like":
         text = t(lang, "tag.liked") + "\n\n" + text
     supers = max(ctx.limits.super_likes - await used_today(session, user.id, "super_likes"), 0)
     if ctx.limits.likes is None:
@@ -279,13 +276,9 @@ async def likes_home(
     rows = []
     if n_super:
         rows.append([kb.btn(t(lang, "likes.view_super", n=n_super), "lk:s")])
-    if ctx.limits.sees_who_liked:
-        if n_like:
-            rows.append([kb.btn(t(lang, "likes.view_likes", n=n_like), "lk:l")])
-        text = t(lang, "likes.premium", likes=n_like, supers=n_super)
-    else:
-        rows.append([kb.btn(t(lang, "likes.see_who"), "prem:home")])
-        text = t(lang, "likes.free", likes=n_like, supers=n_super)
+    if n_like:
+        rows.append([kb.btn(t(lang, "likes.view_likes", n=n_like), "lk:l")])
+    text = t(lang, "likes.summary", likes=n_like, supers=n_super)
     rows.append([kb.btn(t(lang, "btn.menu"), "menu:main")])
     await show(callback, text, kb.build(rows))
 

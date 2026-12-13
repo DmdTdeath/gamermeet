@@ -29,9 +29,9 @@ class Settings(DbSettings):
     log_level: str = "INFO"
 
     # Daily limits. Skips are always unlimited.
-    free_likes_per_day: int = Field(default=10, ge=0)
+    free_likes_per_day: int = Field(default=5, ge=0)
     free_super_likes_per_day: int = Field(default=1, ge=0)
-    premium_super_likes_per_day: int = Field(default=5, ge=0)
+    premium_super_likes_per_day: int = Field(default=10, ge=0)
 
     # Premium price for one month, in Telegram Stars. Longer plans are discounted
     # from this in app/services/premium.py.

@@ -85,10 +85,10 @@ broadcasts, admin_actions      (admin side)
 
 | | Free | Premium |
 |---|---|---|
-| Likes per day (UTC) | 10 | unlimited |
-| Super likes per day | 1 | 5 |
+| Likes per day (UTC) | 5 | unlimited |
+| Super likes per day | 1 | 10 |
 | Skips | unlimited | unlimited |
-| See who liked you | count only | full list |
+| See who liked you | yes | yes |
 
 - Counters live in `daily_usage` and are spent with one atomic `UPDATE ... WHERE count < limit`, so two quick taps cannot both take the last like.
 - Premium costs 200 Stars per month (`PREMIUM_MONTH_STARS`). Discounted totals are rounded to the nearest 10. Plans: 1 month, 3 months (5% off), 6 months (10% off), 12 months (15% off). Buying again adds to the time left.
@@ -99,6 +99,8 @@ broadcasts, admin_actions      (admin side)
 **Registration** (FSM in Redis): name → country → city → age (confirmed) → gender (optional) → photo → one or more games → per game: rank, server → bio. Profile editing uses the same step handlers.
 
 **Discovery** (Stage 3, done): one card at a time. The candidate query excludes: self, banned, deleted or hidden users, anyone blocked in either direction, anyone already liked or super-liked, anyone skipped in the last 7 days, anyone already matched or unmatched. It applies the age rules above, then the saved filters. Order: super-likers first, then most recently active, random tie-break. Each card is a single indexed query, so no Redis batch cache is used; seen/liked/skipped state lives in the `swipes` table, which survives restarts. The Likes screens use the same query with the age wall and blocks but ignore saved filters.
+
+Search needs at least one game in common (a game chosen in the filters replaces this) and always the age rules.
 
 **Matching** (Stage 3, done): when A likes B, the bot checks for B's like on A in one transaction (PostgreSQL advisory lock per pair, so two simultaneous likes create exactly one match). If it exists, it creates the `matches` row and sends each user the other's `@username`. If not, nothing is sent to B. A super like reveals the person to B.
 
@@ -143,6 +145,6 @@ Ten languages: English, Russian, Uzbek, Turkish, Spanish, Hindi, Arabic, Portugu
 Decided: age rules and limits above, Stars pricing and discounts.
 
 Assumed, please confirm:
-1. Premium gives unlimited likes, 5 super likes a day and the list of who liked you. You gave the prices and limits but not the premium perks.
-2. Regular likes show only as a count for free users. Super likes reveal the person.
+1. Premium gives unlimited likes, 10 super likes a day and no 30-day wait between age changes.
+2. Everyone can see who liked them.
 3. Adults over 18 see "same age or older" by default (as you described) and can widen it to 18+ in filters.

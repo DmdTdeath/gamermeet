@@ -54,8 +54,8 @@ def test_buying_again_adds_to_remaining_time():
 
 def test_limits():
     free, prem = limits_for(False, settings()), limits_for(True, settings())
-    assert (free.likes, free.super_likes, free.sees_who_liked) == (10, 1, False)
-    assert (prem.likes, prem.super_likes, prem.sees_who_liked) == (None, 5, True)
+    assert (free.likes, free.super_likes) == (5, 1)
+    assert (prem.likes, prem.super_likes) == (None, 10)
 
 
 @pytest.mark.parametrize("bad", [0, -1])

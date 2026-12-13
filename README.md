@@ -9,15 +9,16 @@ GamerMeet is not affiliated with any game publisher. Ranks are entered by users 
 ## What works now
 
 - Welcome screen, then registration: name, country (five main ones, or Other, or type it), city, age, gender (male, female or skip), photo, one or more games (rank and server for each), bio.
-- 12 games with their own ranks and servers. The card lists all a player's games with ranks, and players who share a game with you are shown first. Game IDs, play style and "looking for" are not asked.
+- 12 games with their own ranks and servers. The card lists all a player's games with ranks. Game IDs, play style and "looking for" are not asked.
+- Search shows only players who share at least one game with you and pass the age rules. Choosing a game in the filters replaces the shared-game rule.
 - My Profile card, editing any field, adding and removing games.
 - Settings: hide age, hide profile, alerts, delete account (erases personal data).
 - Premium: 1, 3 (−5%), 6 (−10%) and 12 (−15%) months, paid with Stars.
 - New users who send `/start` are first asked to follow the channel in `CHANNEL_URL`. It is optional: "I followed" continues without checking. Set it empty to turn the step off.
 - Age rules: under 18 only see 13–17 within 2 years; adults only see adults.
 - Find Players: one card at a time with Like, Skip, Super Like, Block and Report. A like is secret until the other person likes back; then both get each other's @username. A super like shows the sender's card to the receiver straight away.
-- Daily limits: free users get 10 likes and 1 super like a day (UTC), skips are unlimited. Premium has unlimited likes (60 an hour as a safety cap) and 5 super likes a day.
-- Likes screen: free users see counts and can open their super likes; Premium can also open the list of normal likes.
+- Daily limits: free users get 5 likes and 1 super like a day (UTC), skips are unlimited. Premium has unlimited likes (60 an hour as a safety cap) and 10 super likes a day.
+- Likes screen: everyone can see who liked and super-liked them.
 - My Matches: list, profile view with an Open chat button, unmatch (asks first; the pair never meets again).
 - Search Filters: game, rank range, server, country, city, age range, gender, reset. Age filters can only narrow the age rules, never cross the under-18 / adult wall.
 - Age can be changed in the profile once every 30 days (Premium: no wait), but never across the under-18 / 18+ line by the user (17 to 18 is allowed). Deleting the account does not reset this. Admins can correct any age.
@@ -75,9 +76,9 @@ Without Docker you need PostgreSQL 16 and Redis running, `DATABASE_URL` and `RED
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `FREE_LIKES_PER_DAY` | 10 | Likes a free user gets per UTC day |
+| `FREE_LIKES_PER_DAY` | 5 | Likes a free user gets per UTC day |
 | `FREE_SUPER_LIKES_PER_DAY` | 1 | Super likes for free users |
-| `PREMIUM_SUPER_LIKES_PER_DAY` | 5 | Super likes for premium users |
+| `PREMIUM_SUPER_LIKES_PER_DAY` | 10 | Super likes for premium users |
 | `PREMIUM_MONTH_STARS` | 200 | Price of 1 month in Stars. 3, 6 and 12 months: 570, 1080, 2040 |
 | `ACTIONS_PER_10S` | 15 | Button presses per user before "slow down" |
 

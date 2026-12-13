@@ -77,7 +77,7 @@ async def test_register_find_and_use_every_screen_in_each_language(h, code):
     other = await add_player(h.sessions, 2, name="Bobby", age=21)
     await h.tap("menu:find", lang=code)
     assert h.last.name == "SendPhoto"
-    assert t(code, "left.free", likes=10, supers=1) in h.last.text
+    assert t(code, "left.free", likes=5, supers=1) in h.last.text
     assert (t(code, "act.like"), f"a:like:{other}:d") in h.buttons()
     await h.tap(f"a:skip:{other}:d", lang=code)
     assert h.last.text == t(code, "find.empty")

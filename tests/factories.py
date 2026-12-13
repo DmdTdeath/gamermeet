@@ -97,3 +97,13 @@ class _Ctx:
 
     async def __aexit__(self, *exc):
         return False
+
+
+async def add_game(sessions, user_id: int, slug: str) -> None:
+    """Give an existing player one more game."""
+    async with sessions() as s:
+        g = await s.scalar(select(Game).where(Game.slug == slug))
+        rank = await s.scalar(select(Rank).where(Rank.game_id == g.id).order_by(Rank.sort_order).limit(1))
+        server = await s.scalar(select(Server).where(Server.game_id == g.id).order_by(Server.sort_order).limit(1))
+        s.add(UserGame(user_id=user_id, game_id=g.id, rank_id=rank.id, server_id=server.id, is_primary=False))
+        await s.commit()

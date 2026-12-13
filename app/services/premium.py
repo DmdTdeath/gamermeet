@@ -58,15 +58,10 @@ def extend_premium(premium_until: datetime | None, months: int, now: datetime | 
 class Limits:
     likes: int | None  # None = unlimited
     super_likes: int
-    # Skips are unlimited for everyone.
-    sees_who_liked: bool
+    # Skips are unlimited, and everyone can see who liked them.
 
 
 def limits_for(premium: bool, settings: Settings) -> Limits:
     if premium:
-        return Limits(likes=None, super_likes=settings.premium_super_likes_per_day, sees_who_liked=True)
-    return Limits(
-        likes=settings.free_likes_per_day,
-        super_likes=settings.free_super_likes_per_day,
-        sees_who_liked=False,
-    )
+        return Limits(likes=None, super_likes=settings.premium_super_likes_per_day)
+    return Limits(likes=settings.free_likes_per_day, super_likes=settings.free_super_likes_per_day)

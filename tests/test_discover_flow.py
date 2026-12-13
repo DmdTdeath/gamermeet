@@ -50,7 +50,7 @@ async def test_find_shows_a_card_with_all_buttons(h):
     await h.tap("menu:find")
     assert h.last.name == "SendPhoto"
     assert "PUBG Mobile" in h.last.text and "Bobby, 20" in h.last.text
-    assert "10 likes left today" in h.last.text and "1 super likes left" in h.last.text
+    assert "5 likes left today" in h.last.text and "1 super likes left" in h.last.text
     assert h.last.method.photo == "PHOTO2"
     data = h.datas()
     for expected in (f"a:like:{bob}:d", f"a:skip:{bob}:d", f"a:super:{bob}:d", f"bl:{bob}:d", f"rp:{bob}:d", "menu:filters", "menu:main"):
@@ -136,22 +136,22 @@ async def test_match_notification_respects_the_alert_setting(h):
     assert sent_to(h, 2, "SendMessage") == []
 
 
-async def test_free_user_is_stopped_after_ten_likes(h):
+async def test_free_user_is_stopped_after_five_likes(h):
     await me(h)
-    for i in range(11):
+    for i in range(6):
         await add_player(h.sessions, 10 + i, minutes_ago=i)
     await h.tap("menu:find")
-    for _ in range(10):
+    for _ in range(5):
         data = next(d for d in h.datas() if d.startswith("a:like:"))
         await h.tap(data)
-    assert await count(h, Swipe) == 10
+    assert await count(h, Swipe) == 5
     data = next(d for d in h.datas() if d.startswith("a:like:"))
     await h.tap(data)
     assert any("used all your likes" in a for a in alerts(h))
-    assert await count(h, Swipe) == 10
+    assert await count(h, Swipe) == 5
     # the card is still there and skipping still works
     await h.tap(next(d for d in h.datas() if d.startswith("a:skip:")))
-    assert await count(h, Swipe) == 11
+    assert await count(h, Swipe) == 6
 
 
 async def test_super_like_is_limited_to_one_and_reveals_the_sender(h):
@@ -213,9 +213,9 @@ async def test_stale_card_for_someone_now_banned(h):
 
 
 # ── Who liked you ────────────────────────────────────────────────────────────
-async def test_free_user_sees_only_a_count_of_likes_but_super_likes_are_visible(h):
+async def test_a_free_user_sees_who_liked_them(h):
     uid = await me(h)
-    fan = await add_player(h.sessions, 2)
+    fan = await add_player(h.sessions, 2, name="Fanny")
     admirer = await add_player(h.sessions, 3)
     async with h.sessions() as s:
         s.add_all([Swipe(from_user_id=fan, to_user_id=uid, kind="like"),
@@ -223,13 +223,11 @@ async def test_free_user_sees_only_a_count_of_likes_but_super_likes_are_visible(
         await s.commit()
     await h.tap("menu:likes")
     assert "1 people liked you" in h.last.text and "1 super likes" in h.last.text
-    assert "lk:l" not in h.datas() and "prem:home" in h.datas() and "lk:s" in h.datas()
-
-    await h.tap("lk:l")  # forging the button does not help
-    assert "Premium feature" in h.last.text
-
-    await h.tap("lk:s")
-    assert "Super-liked you" in h.last.text and f"a:like:{admirer}:s" in h.datas()
+    assert "lk:l" in h.datas() and "lk:s" in h.datas() and "prem:home" not in h.datas()
+    await h.tap("lk:l")
+    assert "Liked you" in h.last.text and "Fanny" in h.last.text
+    await h.tap(f"a:like:{fan}:l")
+    assert "It's a match" in h.last.text
 
 
 async def test_premium_user_sees_who_liked_them(h):
@@ -248,14 +246,14 @@ async def test_premium_user_sees_who_liked_them(h):
     assert "It's a match" in h.last.text
 
 
-async def test_a_free_user_is_not_told_who_liked_them_inside_discovery(h):
+async def test_search_tags_someone_who_already_liked_you(h):
     uid = await me(h)
     fan = await add_player(h.sessions, 2)
     async with h.sessions() as s:
         s.add(Swipe(from_user_id=fan, to_user_id=uid, kind="like"))
         await s.commit()
     await h.tap("menu:find")
-    assert h.last.name == "SendPhoto" and "Liked you" not in h.last.text
+    assert h.last.name == "SendPhoto" and "Liked you" in h.last.text
 
 
 # ── Matches ──────────────────────────────────────────────────────────────────

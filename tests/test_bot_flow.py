@@ -343,7 +343,7 @@ async def test_unregistered_user_cannot_open_menu_screens(h):
 async def test_help_mentions_age_groups_and_limits(h):
     await register(h)
     await h.tap("menu:help")
-    assert "Under 18" in h.last.text and "10 likes and 1 super like" in h.last.text
+    assert "Under 18" in h.last.text and "5 likes and 1 super like" in h.last.text and "at least one game" in h.last.text
 
 
 async def test_flow_state_is_cleared_by_cancel_command(h):

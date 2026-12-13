@@ -34,9 +34,8 @@ class Settings(DbSettings):
     premium_super_likes_per_day: int = Field(default=5, ge=0)
 
     # Premium price for one month, in Telegram Stars. Longer plans are discounted
-    # from this in app/services/premium.py. 385 Stars is about 5 USD at Telegram's
-    # published rate of roughly 0.013 USD per Star; adjust it if that rate changes.
-    premium_month_stars: int = Field(default=385, ge=1)
+    # from this in app/services/premium.py.
+    premium_month_stars: int = Field(default=200, ge=1)
 
     # Anti-spam.
     likes_per_hour: int = Field(default=60, ge=1)  # applies to premium (unlimited daily likes)

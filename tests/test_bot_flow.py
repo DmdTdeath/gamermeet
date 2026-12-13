@@ -358,10 +358,10 @@ async def test_premium_screen_lists_plans_with_discounts(h):
     await register(h)
     await h.tap("prem:home")
     labels = [text for text, _ in h.buttons()]
-    assert "1 month — 385 ⭐" in labels
-    assert "3 months — 1097 ⭐ (−5%)" in labels
-    assert "6 months — 2079 ⭐ (−10%)" in labels
-    assert "12 months — 3927 ⭐ (−15%)" in labels
+    assert "1 month — 200 ⭐" in labels
+    assert "3 months — 570 ⭐ (−5%)" in labels
+    assert "6 months — 1080 ⭐ (−10%)" in labels
+    assert "12 months — 2040 ⭐ (−15%)" in labels
 
 
 async def test_buying_sends_a_stars_invoice(h):
@@ -369,26 +369,26 @@ async def test_buying_sends_a_stars_invoice(h):
     await h.tap("prem:buy:3")
     invoice = next(m for m in h.fake.all_methods if type(m).__name__ == "SendInvoice")
     assert invoice.currency == "XTR" and invoice.provider_token == ""
-    assert invoice.prices[0].amount == 1097 and invoice.payload == "premium:3"
+    assert invoice.prices[0].amount == 570 and invoice.payload == "premium:3"
 
 
 async def test_pre_checkout_accepts_only_the_right_price(h):
     await register(h)
-    assert (await h.pre_checkout(payload="premium:3", amount=1097)).ok is True
+    assert (await h.pre_checkout(payload="premium:3", amount=570)).ok is True
     assert (await h.pre_checkout(payload="premium:3", amount=1)).ok is False
-    assert (await h.pre_checkout(payload="premium:99", amount=1097)).ok is False
-    assert (await h.pre_checkout(payload="premium:3", amount=1097, currency="USD")).ok is False
+    assert (await h.pre_checkout(payload="premium:99", amount=570)).ok is False
+    assert (await h.pre_checkout(payload="premium:3", amount=570, currency="USD")).ok is False
 
 
 async def test_payment_grants_premium_once(h):
     await register(h)
-    await h.feed_payment(payload="premium:3", amount=1097, charge_id="charge-1")
+    await h.feed_payment(payload="premium:3", amount=570, charge_id="charge-1")
     user = await get_user(h)
     assert user.premium_until is not None
     first_until = user.premium_until
     assert "Premium is active until" in h.last.text
 
-    await h.feed_payment(payload="premium:3", amount=1097, charge_id="charge-1")  # duplicate delivery
+    await h.feed_payment(payload="premium:3", amount=570, charge_id="charge-1")  # duplicate delivery
     user = await get_user(h)
     assert user.premium_until == first_until
     async with h.sessions() as s:
@@ -397,9 +397,9 @@ async def test_payment_grants_premium_once(h):
 
 async def test_second_purchase_adds_time(h):
     await register(h)
-    await h.feed_payment(payload="premium:1", amount=385, charge_id="c1")
+    await h.feed_payment(payload="premium:1", amount=200, charge_id="c1")
     one = (await get_user(h)).premium_until
-    await h.feed_payment(payload="premium:1", amount=385, charge_id="c2")
+    await h.feed_payment(payload="premium:1", amount=200, charge_id="c2")
     two = (await get_user(h)).premium_until
     assert two > one
     await h.tap("prem:home")

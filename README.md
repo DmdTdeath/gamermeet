@@ -78,7 +78,7 @@ Without Docker you need PostgreSQL 16 and Redis running, `DATABASE_URL` and `RED
 | `FREE_LIKES_PER_DAY` | 10 | Likes a free user gets per UTC day |
 | `FREE_SUPER_LIKES_PER_DAY` | 1 | Super likes for free users |
 | `PREMIUM_SUPER_LIKES_PER_DAY` | 5 | Super likes for premium users |
-| `PREMIUM_MONTH_STARS` | 385 | Price of 1 month in Stars (about 5 USD) |
+| `PREMIUM_MONTH_STARS` | 200 | Price of 1 month in Stars. 3, 6 and 12 months: 570, 1080, 2040 |
 | `ACTIONS_PER_10S` | 15 | Button presses per user before "slow down" |
 
 ## Not tested yet
@@ -95,7 +95,7 @@ Everything below was verified only with the fake Telegram connection used by the
 
 1. In `.env`: set `BOT_TOKEN` (done by you, never share it or commit `.env`), `ADMIN_IDS` (your numeric Telegram ID, otherwise nobody can open the admin panel) and a real `POSTGRES_PASSWORD` (also in `DATABASE_URL` if you run outside Docker). The bot warns at startup if `ADMIN_IDS` is empty or the example password is still in use.
 2. `docker compose up --build`, then walk through registration, finding a player with a second account, a match, and `/admin`.
-3. Stars payment: buy 1 month with a real account, check the invoice price (385 Stars is about 5 USD at roughly 0.013 USD per Star; change `PREMIUM_MONTH_STARS` if the rate moved), then try an admin refund. Telegram's exact "already refunded" error text is assumed, not confirmed.
+3. Stars payment: buy 1 month with a real account, check the invoice price (200 Stars for one month), then try an admin refund. Telegram's exact "already refunded" error text is assumed, not confirmed.
 4. Broadcast: send a small test to yourself first. The 20 messages a second pace is a safe guess, not measured.
 5. Redis state storage (used for registration steps and admin inputs) is only exercised with in-memory storage in the tests.
 6. The game rank and server lists in `app/data/catalog.py` are from memory of each game and may be out of date. Fix them in the admin panel (Games) without redeploying.

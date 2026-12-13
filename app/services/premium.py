@@ -21,8 +21,12 @@ PLAN_BY_MONTHS = {p.months: p for p in PLANS}
 
 
 def stars_for(month_stars: int, plan: Plan) -> int:
-    """Total Stars for a plan, rounded to the nearest Star."""
-    return (month_stars * plan.months * (100 - plan.discount_pct) + 50) // 100
+    """Total Stars for a plan. One month is the base price exactly; discounted totals are
+    rounded to the nearest 10 so they read cleanly (750, not 753)."""
+    if plan.months == 1:
+        return month_stars
+    exact = month_stars * plan.months * (100 - plan.discount_pct)  # in hundredths of a Star
+    return (exact + 500) // 1000 * 10 if exact >= 10_000 else (exact + 50) // 100
 
 
 def add_months(moment: datetime, months: int) -> datetime:

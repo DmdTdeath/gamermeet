@@ -16,13 +16,18 @@ def test_discounts_are_5_10_15_for_3_6_12_months():
     assert [(p.months, p.discount_pct) for p in PLANS] == [(1, 0), (3, 5), (6, 10), (12, 15)]
 
 
-def test_prices_for_385_stars_a_month():
-    prices = {p.months: stars_for(385, p) for p in PLANS}
-    assert prices == {1: 385, 3: 1097, 6: 2079, 12: 3927}
+def test_prices_for_200_stars_a_month():
+    assert settings().premium_month_stars == 200
+    assert {p.months: stars_for(200, p) for p in PLANS} == {1: 200, 3: 570, 6: 1080, 12: 2040}
+
+
+def test_other_base_prices_stay_round_and_the_month_price_is_exact():
+    assert {p.months: stars_for(385, p) for p in PLANS} == {1: 385, 3: 1100, 6: 2080, 12: 3930}
+    assert [stars_for(1, p) for p in PLANS] == [1, 3, 5, 10]  # tiny test prices never round to zero
 
 
 def test_longer_plans_cost_less_per_month():
-    per_month = [stars_for(385, p) / p.months for p in PLANS]
+    per_month = [stars_for(200, p) / p.months for p in PLANS]
     assert per_month == sorted(per_month, reverse=True)
 
 

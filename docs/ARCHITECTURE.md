@@ -91,7 +91,7 @@ broadcasts, admin_actions      (admin side)
 | See who liked you | count only | full list |
 
 - Counters live in `daily_usage` and are spent with one atomic `UPDATE ... WHERE count < limit`, so two quick taps cannot both take the last like.
-- Premium costs 385 Stars per month, about 5 USD at Telegram's rate of roughly 0.013 USD per Star (`PREMIUM_MONTH_STARS`). Plans: 1 month, 3 months (5% off), 6 months (10% off), 12 months (15% off). Buying again adds to the time left.
+- Premium costs 200 Stars per month (`PREMIUM_MONTH_STARS`). Discounted totals are rounded to the nearest 10. Plans: 1 month, 3 months (5% off), 6 months (10% off), 12 months (15% off). Buying again adds to the time left.
 - Payments use Telegram Stars (currency `XTR`, no provider). The bot checks the price in `pre_checkout_query` and again when the payment arrives, and the unique charge ID makes a repeated delivery harmless.
 
 ## Core flows

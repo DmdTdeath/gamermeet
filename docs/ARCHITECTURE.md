@@ -74,7 +74,7 @@ broadcasts, admin_actions      (admin side)
 
 ### Age (`app/core/age_policy.py`, tested against every age pair)
 
-- Age is asked at registration, is required, and can be hidden on the card. Users can change it themselves at most once in 30 days and never across the under-18 / 18+ line, except 17 to 18, which removes all links with minors. An admin can make any correction. Deleting an account keeps the birth year (`users.past_birth_year`) so it cannot be re-created in the other group.
+- Age is asked at registration, is required, and can be hidden on the card. Users can change it themselves once in 30 days (Premium users without waiting) and never across the under-18 / 18+ line, except 17 to 18, which removes all links with minors. An admin can make any correction. Deleting an account keeps the birth year (`users.past_birth_year`) so it cannot be re-created in the other group.
 - 13 is the lowest age: Telegram itself requires 13.
 - **Under 18:** sees only players aged 13–17, within 2 years of their own age. Filters can narrow this, never widen it. Example: a 16-year-old sees 14, 15, 16, 17.
 - **18 and over:** sees only adults. Default: the same age or older, up to 99. Filters can change the range, but never below 18.

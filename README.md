@@ -20,7 +20,7 @@ GamerMeet is not affiliated with any game publisher. Ranks are entered by users 
 - Likes screen: free users see counts and can open their super likes; Premium can also open the list of normal likes.
 - My Matches: list, profile view with an Open chat button, unmatch (asks first; the pair never meets again).
 - Search Filters: game, rank range, server, country, city, age range, gender, reset. Age filters can only narrow the age rules, never cross the under-18 / adult wall.
-- Age can be changed in the profile once every 30 days, but never across the under-18 / 18+ line by the user (17 to 18 is allowed). Deleting the account does not reset this. Admins can correct any age.
+- Age can be changed in the profile once every 30 days (Premium: no wait), but never across the under-18 / 18+ line by the user (17 to 18 is allowed). Deleting the account does not reset this. Admins can correct any age.
 - Reports: seven reasons plus optional details; one open report per reporter and player.
 - Admin panel (`/admin`, only for the Telegram IDs in `ADMIN_IDS`, English only):
   - Statistics: users, activity, premium, matches, likes, reports, payments, players per game, top countries.

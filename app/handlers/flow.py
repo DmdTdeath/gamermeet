@@ -22,6 +22,7 @@ from app.core.i18n import t
 from app.core.validators import clean_text, has_contact_or_link, normalize_city, parse_age
 from app.db.models import Rank, Server, User
 from app.services import profiles as svc
+from app.services.premium import is_premium
 from app.states import Flow
 from app.ui import keyboards as kb
 from app.ui.helpers import esc, show
@@ -241,7 +242,9 @@ async def _age_problem(state: FSMContext, session: AsyncSession, user: User, age
         birth_year, changed_at = user.past_birth_year, None
     if birth_year is None:
         return None
-    problem = age_change_problem(age_from_birth_year(birth_year, now.year), age, changed_at, now)
+    problem = age_change_problem(
+        age_from_birth_year(birth_year, now.year), age, changed_at, now, unlimited=is_premium(user.premium_until)
+    )
     return f"err.age_{problem}" if problem else None
 
 

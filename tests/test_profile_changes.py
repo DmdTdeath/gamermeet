@@ -90,6 +90,26 @@ async def test_a_user_can_change_age_within_their_group(h):
         assert (await s.scalars(select(Profile))).one().birth_year == YEAR - 22
 
 
+def test_premium_lifts_the_wait_but_never_the_age_line():
+    assert age_change_problem(20, 21, NOW, NOW, unlimited=True) is None
+    assert age_change_problem(20, 15, None, NOW, unlimited=True) == "group"
+    assert age_change_problem(15, 25, None, NOW, unlimited=True) == "group"
+
+
+async def test_premium_users_change_age_as_often_as_they_like(h):
+    await register(h, age="20")
+    async with h.sessions() as s:
+        (await s.scalars(select(User))).one().premium_until = NOW + timedelta(days=30)
+        await s.commit()
+    for value in ("22", "23", "24"):
+        await change_age(h, value)
+        await h.tap("age:ok")
+        async with h.sessions() as s:
+            assert (await s.scalars(select(Profile))).one().birth_year == YEAR - int(value)
+    await change_age(h, "15")
+    assert "For safety" in h.last.text
+
+
 @pytest.mark.parametrize(("old", "new"), [("25", "15"), ("18", "17"), ("15", "18"), ("17", "30")])
 async def test_nobody_can_move_across_eighteen_themselves(h, old, new):
     await register(h, age=old)

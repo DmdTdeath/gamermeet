@@ -30,13 +30,18 @@ def is_minor(age: int) -> bool:
     return age < ADULT_AGE
 
 
-def age_change_problem(current: int, new: int, changed_at: datetime | None, now: datetime) -> str | None:
-    """Why a user may not change their own age: "group", "cooldown", or None if they may."""
+def age_change_problem(
+    current: int, new: int, changed_at: datetime | None, now: datetime, *, unlimited: bool = False
+) -> str | None:
+    """Why a user may not change their own age: "group", "cooldown", or None if they may.
+
+    `unlimited` (Premium) lifts the 30-day wait only. It never lets anyone cross the 18 line.
+    """
     if new == current:
         return None
     if is_minor(current) != is_minor(new) and not (current == ADULT_AGE - 1 and new == ADULT_AGE):
         return "group"
-    if changed_at is not None:
+    if changed_at is not None and not unlimited:
         if changed_at.tzinfo is None:  # SQLite drops the timezone
             changed_at = changed_at.replace(tzinfo=UTC)
         if now - changed_at < AGE_CHANGE_COOLDOWN:
